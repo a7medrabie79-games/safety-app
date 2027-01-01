@@ -12,7 +12,7 @@ const store = {
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => String(s||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/[ىئ]/g,'ي').replace(/ة/g,'ه').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toLowerCase();
 const todayISO = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
-const fmtDate = s => { if(!s) return ''; const [y,m,d]=s.split('-'); return d+'/'+m+'/'+y; };
+const fmtDate = s => { if(!s) return ''; s=String(s).trim(); if(/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s)) return s; const p=s.split('-'); return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:s; };
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function arCount(n,sing,plur){ n=Number(n)||0; return n+' '+((n>=3&&n<=10)?plur:sing); }
 
@@ -475,7 +475,7 @@ function renderIncidents(){
 }
 function incidentForm(){
   $('#modalTitle').textContent='إضافة حادث';
-  $('#modalBody').innerHTML=`<div class="field"><span>التاريخ</span><input type="date" id="iDate" value="${todayISO()}"></div>
+  $('#modalBody').innerHTML=`<div class="field"><span>التاريخ</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="iDate" value="${fmtDate(todayISO())}"></div>
     <div class="field"><span>النوع</span><select id="iType">${INC_TYPES.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div>
     <div class="field"><span>الوصف</span><textarea id="iDesc" placeholder="وصف مختصر للحادث"></textarea></div>
     <div class="field-row"><label class="field"><span>أيام الغياب</span><input type="number" id="iDays" min="0" value="0"></label><label class="field"><span>القسم / الموقع</span><input id="iDept"></label></div>
@@ -535,7 +535,7 @@ function permitHeader(type,d){
     return `<h2>1. بيانات العامل والفحص</h2>
       <div class="pp-grid">
         <label class="pp-field">رقم النموذج<input dir="ltr" style="text-align:left" data-pf="no" value="${v('no')}"></label>
-        <label class="pp-field">تاريخ الفحص<input dir="ltr" style="text-align:left" type="date" data-pf="date" value="${v('date')}"></label>
+        <label class="pp-field">تاريخ الفحص<input dir="ltr" style="text-align:left" type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield data-pf="date" value="${v('date')?fmtDate(v('date')):''}"></label>
         <label class="pp-field">صلاحية الفحص (شهور)<input type="number" data-pf="validity" value="${v('validity')||12}"></label>
         <label class="pp-field">السن<input type="number" data-pf="age" value="${v('age')}"></label>
       </div>
@@ -553,8 +553,8 @@ function permitHeader(type,d){
     return `<h2>1. بيانات المعدة والفحص</h2>
       <div class="pp-grid">
         <label class="pp-field">رقم النموذج<input dir="ltr" style="text-align:left" data-pf="no" value="${v('no')}"></label>
-        <label class="pp-field">تاريخ الفحص<input dir="ltr" style="text-align:left" type="date" data-pf="date" value="${v('date')}"></label>
-        <label class="pp-field">تاريخ الفحص القادم<input dir="ltr" style="text-align:left" type="date" data-pf="nextDue" value="${v('nextDue')}"></label>
+        <label class="pp-field">تاريخ الفحص<input dir="ltr" style="text-align:left" type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield data-pf="date" value="${v('date')?fmtDate(v('date')):''}"></label>
+        <label class="pp-field">تاريخ الفحص القادم<input dir="ltr" style="text-align:left" type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield data-pf="nextDue" value="${v('nextDue')?fmtDate(v('nextDue')):''}"></label>
         <label class="pp-field">الفاحص<input data-pf="inspector" value="${v('inspector')}"></label>
       </div>
       <div class="pp-grid">
@@ -569,7 +569,7 @@ function permitHeader(type,d){
   return `<h2>1. بيانات الموقع والتصريح</h2>
     <div class="pp-grid">
       <label class="pp-field">رقم التصريح<input dir="ltr" style="text-align:left" data-pf="no" value="${v('no')}"></label>
-      <label class="pp-field">التاريخ<input dir="ltr" style="text-align:left" type="date" data-pf="date" value="${v('date')}"></label>
+      <label class="pp-field">التاريخ<input dir="ltr" style="text-align:left" type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield data-pf="date" value="${v('date')?fmtDate(v('date')):''}"></label>
     </div>
     <div class="pp-grid three">
       <label class="pp-field">عدد العاملين<input type="number" data-pf="workers" value="${v('workers')}"></label>
@@ -588,7 +588,7 @@ function permitHeader(type,d){
 }
 function checksHtml(list, arr, attr){
   const set=new Set((arr||[]).map(Number));
-  return `<div class="pp-checks">${list.map((x,i)=>`<label class="pp-check"><input type="checkbox" data-${attr}="${i}" ${set.has(i)?'checked':''}><span>${esc(x)}</span></label>`).join('')}</div>`;
+  return `<div class="pp-checks"><div class="pp-legend">☐ لم يُحدد &nbsp;·&nbsp; ☑ مطابق</div>${list.map((x,i)=>`<label class="pp-check"><input type="checkbox" data-${attr}="${i}" ${set.has(i)?'checked':''}><span>${esc(x)}</span></label>`).join('')}</div>`;
 }
 function testsHtml(type,d){
   if(!type.tests||!type.tests.length) return '';
@@ -616,7 +616,7 @@ function permitFormHtml(type,d){
     html+=`<h2>3. نتيجة الفحص</h2>
       <div class="pp-grid three">
         <label class="pp-field">النتيجة<select data-presult><option value="">اختر</option>${['صالح للاستخدام','صالح بملاحظات','غير صالح — خارج الخدمة'].map(x=>`<option ${d.result===x?'selected':''}>${x}</option>`).join('')}</select></label>
-        <label class="pp-field">تاريخ الإصلاح / المتابعة<input type="date" data-pf="repairDate" value="${esc(f.repairDate||'')}"></label>
+        <label class="pp-field">تاريخ الإصلاح / المتابعة<input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield data-pf="repairDate" value="${esc(f.repairDate?fmtDate(f.repairDate):'')}"></label>
         <label class="pp-field">المسؤول عن الإصلاح<input data-pf="repairBy" value="${esc(f.repairBy||'')}"></label>
       </div>
       <label class="pp-field">العيوب والملاحظات<textarea data-pdefects rows="3">${esc(d.defects||'')}</textarea></label>`;
@@ -638,7 +638,7 @@ function permitFormHtml(type,d){
     html+=`<h2>4. قرار اللياقة</h2>
       <div class="pp-grid">
         <label class="pp-field">القرار<select data-pdecision><option value="">اختر</option>${['لائق طبياً للعمل','لائق مع قيود','غير لائق مؤقتاً','غير لائق'].map(x=>`<option ${d.decision===x?'selected':''}>${x}</option>`).join('')}</select></label>
-        <label class="pp-field">تاريخ الفحص القادم<input dir="ltr" style="text-align:left" type="date" data-pf="nextExam" value="${esc(f.nextExam||'')}"></label>
+        <label class="pp-field">تاريخ الفحص القادم<input dir="ltr" style="text-align:left" type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield data-pf="nextExam" value="${esc(f.nextExam?fmtDate(f.nextExam):'')}"></label>
       </div>
       <label class="pp-field">القيود والتوصيات<textarea data-prestrictions rows="3">${esc(d.restrictions||'')}</textarea></label>
       <label class="pp-field">توصيات إضافية<textarea data-precommendations rows="2">${esc(d.recommendations||'')}</textarea></label>`;
@@ -869,15 +869,23 @@ document.addEventListener('change', e=>{
     return;
   }
   if(t.matches('#incHours')){ store.set('safety_hours',Number(t.value)||0); renderIncidents(); return; }
+  if(t.matches('#permitPaper input[type=checkbox]')){ autoSavePermit(); return; }
   if(t.closest('#permitFormArea')){ autoSavePermit(); return; }
 });
 document.addEventListener('input', e=>{
   const t=e.target;
+  if(t.matches('[data-dfield]')){
+    let v=t.value.replace(/[^0-9]/g,'').slice(0,8);
+    if(v.length>4) v=v.slice(0,2)+'/'+v.slice(2,4)+'/'+v.slice(4);
+    else if(v.length>2) v=v.slice(0,2)+'/'+v.slice(2);
+    t.value=v; return;
+  }
   if(t.matches('#lawSearch')){ lawQuery=t.value; $('#lawSearchClear').hidden=!lawQuery; renderLibrary(); return; }
   if(t.matches('.check-note')){
     const i=Number(t.dataset.note); const st=checkState(openChecklistId); st.notes[i]=t.value; saveCheckState(openChecklistId,st); return;
   }
   if(t.matches('#planPaper')||t.closest('#planPaper')){ savePlanHtml(); return; }
+  if(t.matches('#permitPaper input[type=checkbox]')){ autoSavePermit(); return; }
   if(t.closest('#permitFormArea')){ autoSavePermit(); return; }
   if(t.matches('[data-emg]')||t.matches('[data-emgsc]')){
     const cur=collectEmg(); store.set('safety_emg_form',cur); return;

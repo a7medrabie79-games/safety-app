@@ -298,6 +298,7 @@ tr:last-child td{border-bottom:0}
 .permit-paper .pp-field{display:flex;flex-direction:column;gap:2px;font-size:11px;font-weight:700;color:#314757}
 .permit-paper .pp-field input,.permit-paper .pp-field select,.permit-paper .pp-field textarea{border:1px solid #c7d4d9;border-radius:7px;padding:5px 7px;background:#fbfdfe;font-weight:400;font-size:12px;width:100%;min-width:0;box-sizing:border-box}
 .permit-paper textarea{resize:none}
+.permit-paper .pp-legend{font-size:10px;color:#5b6b76;margin-top:3px}
 .permit-paper .pp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .permit-paper .pp-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .permit-paper .pp-checks{display:flex;flex-direction:column;gap:4px}
