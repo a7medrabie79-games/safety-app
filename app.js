@@ -525,7 +525,7 @@ function renderPermits(){
   $('#permitSaved').innerHTML='';
   $('#permitCards').innerHTML=list.map(t=>`<button class="permit-card" data-permit-type="${t.id}">
     <span class="pc-ico">${svg(t.icon,30)}</span>
-    <span><h3>${esc(t.title)}</h3><p>${esc(t.desc)}</p><span class="pc-meta">${t.kind==='medical'?'نموذج فحص طبي':(t.kind==='inspection'?'نموذج فحص':'نموذج تصريح')} • ${t.refs?t.refs.length:0} مرجع قانوني</span></span>
+    <span><h3>${esc(t.title)}</h3><p>${esc(t.desc)}</p><span class="pc-meta">${t.kind==='medical'?'نموذج فحص طبي':(t.kind==='inspection'?'نموذج فحص':'نموذج تصريح')} • ${arCount(t.refs?t.refs.length:0,'مرجع قانوني','مراجع قانونية')}</span></span>
   </button>`).join('');
 }
 function permitHeader(type,d){
