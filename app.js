@@ -1,0 +1,621 @@
+(function(){
+'use strict';
+const DATA = window.APP_DATA;
+const $ = (s,r=document)=>r.querySelector(s);
+const $$ = (s,r=document)=>Array.from(r.querySelectorAll(s));
+const mem = {};
+const store = {
+  get(k,d){ try{ const v=localStorage.getItem(k); return v==null?(k in mem?mem[k]:d):JSON.parse(v);}catch(e){ return k in mem?mem[k]:d; } },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} mem[k]=v; },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} delete mem[k]; }
+};
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/[ىئ]/g,'ي').replace(/ة/g,'ه').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toLowerCase();
+const todayISO = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const fmtDate = s => { if(!s) return ''; const [y,m,d]=s.split('-'); return d+'/'+m+'/'+y; };
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+const ICONS={
+ home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/>',
+ book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+ check:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/>',
+ alert:'<path d="M12 3 2.5 20h19L12 3z"/><path d="M12 9v5"/><circle cx="12" cy="17" r=".6"/>',
+ shield:'<path d="M12 3 20 6v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-3z"/><path d="M12 8v4"/><circle cx="12" cy="15" r=".6"/>',
+ chart:'<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M2 20h20"/>',
+ scaffold:'<path d="M4 4v16"/><path d="M20 4v16"/><path d="M4 8h16"/><path d="M4 14h16"/><path d="M8 8v6"/><path d="M16 8v6"/>',
+ excavation:'<path d="M3 20h18"/><path d="m5 20 4-10h6l4 10"/><path d="M12 10V4"/><path d="m9 6 3-3 3 3"/>',
+ lifting:'<path d="M4 21h16"/><path d="M6 21V7h12v14"/><path d="M6 7 12 3l6 4"/><path d="M12 11v6"/><path d="M9 14h6"/>',
+ electrical:'<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/>',
+ ladder:'<path d="M7 3v18"/><path d="M17 3v18"/><path d="M7 7h10"/><path d="M7 12h10"/><path d="M7 17h10"/>',
+ fire:'<path d="M12 3c1 3 4 4.5 4 8a4 4 0 0 1-8 0c0-1.5.7-2.8 1.5-4 .5 1.5 1.3 2 2 2 .5-2 .3-4 .5-6z"/><path d="M6 21h12"/>',
+ print:'<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 17h12v4H6z"/>',
+ download:'<path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/>'
+};
+function svg(name,size){ size=size||20; return '<svg viewBox="0 0 24 24" width="'+size+'" height="'+size+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICONS[name]||'')+'</svg>'; }
+
+const lawById = id => DATA.laws.find(l=>l.id===id);
+const VERIFIED = {labor2025:true, dec249:false, dec250:false, insurance148:false, env1994:false};
+const articleById = id => DATA.articles.find(a=>a.id===id);
+let toastTimer=null;
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.hidden=true,2200); }
+function download(name, content, type){
+  const blob = content instanceof Blob ? content : new Blob([content], {type:type||'text/plain;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 500);
+}
+function csvCell(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }
+function downloadCSV(name, rows){ const csv='\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n'); download(name,csv,'text/csv;charset=utf-8'); }
+
+/* ---------- Navigation ---------- */
+const views = ['home','library','standards','checklists','emergency','risks','incidents','settings'];
+let currentView='home';
+function go(view){
+  if(!views.includes(view)) view='home';
+  currentView=view;
+  $$('.view').forEach(v=>v.hidden = v.id !== 'view-'+view);
+  $$('#bottomNav button').forEach(b=>b.classList.toggle('active', b.dataset.go===view));
+  closeDrawer();
+  window.scrollTo(0,0);
+  if(view==='library') renderLibrary();
+  if(view==='standards') renderStandards();
+  if(view==='checklists') { if(!openChecklistId) renderChecklistCards(); }
+  if(view==='emergency') renderEmergency();
+  if(view==='risks') renderRisks();
+  if(view==='incidents') renderIncidents();
+  if(view==='settings') renderSettings();
+  if(view==='home') renderHome();
+}
+function openDrawer(){ $('#drawer').classList.add('open'); $('#scrim').classList.add('show'); $('#drawer').setAttribute('aria-hidden','false'); }
+function closeDrawer(){ $('#drawer').classList.remove('open'); $('#scrim').classList.remove('show'); $('#drawer').setAttribute('aria-hidden','true'); }
+
+/* ---------- Home ---------- */
+function renderHome(){
+  const risks=store.get('safety_risks',[]), inc=store.get('safety_incidents',[]);
+  const stats=[
+    ['مادة قانونية', DATA.articles.length],
+    ['قائمة فحص', DATA.checklists.length],
+    ['خطر مسجل', risks.length],
+    ['حادث مسجل', inc.length]
+  ];
+  $('#homeStats').innerHTML = stats.map(([l,n])=>`<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
+}
+
+/* ---------- Library ---------- */
+let lawFilter='all', lawQuery='';
+function renderLibrary(){
+  const filters=[['all','الكل'],...DATA.laws.map(l=>[l.id,l.short])];
+  $('#lawFilters').innerHTML = filters.map(([id,label])=>`<button class="chip ${lawFilter===id?'active':''}" data-lawfilter="${id}">${esc(label)}</button>`).join('');
+  const tokens = norm(lawQuery).replace(/ماده/g,' ').split(/\s+/).filter(Boolean);
+  let list = DATA.articles.filter(a=>{
+    if(lawFilter!=='all' && a.law!==lawFilter) return false;
+    if(!tokens.length) return true;
+    const hay = norm(a.label+' '+a.text+' '+(a.tags||[]).join(' ')+' '+lawById(a.law).short+' '+a.n);
+    return tokens.every(t=>hay.includes(t));
+  });
+  // sort: exact article number first
+  const qnum = parseInt(norm(lawQuery).replace(/[^0-9]/g,''),10);
+  if(!isNaN(qnum) && tokens.length){ list.sort((a,b)=>(a.n===qnum?0:1)-(b.n===qnum?0:1)); }
+  $('#lawCount').textContent = list.length ? `${list.length} مادة` : '';
+  $('#lawEmpty').hidden = list.length>0;
+  $('#lawResults').innerHTML = list.map(a=>{
+    const law=lawById(a.law);
+    return `<article class="card article-card" data-artid="${a.id}">
+      <div class="article-top">
+        <div class="article-meta"><span class="badge">${esc(law.short)}</span><span class="article-num">${esc(a.label)}</span>${VERIFIED[a.law]?'<span class="badge" style="background:#e6f6ec;color:#15803d">مُتحقق</span>':'<span class="badge orange">منقول — غير متحقق</span>'}</div>
+        <button class="article-toggle" data-toggle="${a.id}">عرض</button>
+      </div>
+      <div class="article-text">${esc(a.text)}</div>
+      <div class="article-full" hidden></div>
+      <div class="article-foot" hidden>
+        <a class="link-btn" href="${esc(law.url)}" target="_blank" rel="noopener">المصدر: ${esc(law.source)}</a>
+        <button class="link-btn" data-copy="${a.id}">نسخ النص</button>
+      </div>
+    </article>`;
+  }).join('');
+}
+function openArticle(id){
+  const a=articleById(id); if(!a) return;
+  const law=lawById(a.law);
+  $('#modalTitle').textContent = law.short+' — '+a.label;
+  const vnote = VERIFIED[a.law]
+    ? '<div style="background:#e6f6ec;border:1px solid #b9e2c5;border-radius:10px;padding:8px 10px;font-size:12px;color:#14532d;margin-bottom:10px">حالة التحقق: تمت مطابقة النص مع نسخة الجريدة الرسمية المنشورة.</div>'
+    : '<div style="background:#fff4dc;border:1px solid #f6dfb0;border-radius:10px;padding:8px 10px;font-size:12px;color:#5a3c05;margin-bottom:10px">⚠ حالة التحقق: هذه المادة منقولة من مصدر ثانوي ولم تتم مطابقتها على الجريدة الرسمية. راجع النص الرسمي قبل الاعتماد.</div>';
+  $('#modalBody').innerHTML = vnote + `<div style="white-space:pre-wrap">${esc(a.text)}</div>
+    <div class="small muted" style="margin-top:12px">المصدر: ${esc(law.title)} — ${esc(law.source)}</div>
+    <div style="margin-top:6px"><a class="link-btn" href="${esc(law.url)}" target="_blank" rel="noopener">فتح المرجع</a></div>`;
+  openModal();
+}
+function openModal(){ $('#modal').hidden=false; document.body.style.overflow='hidden'; }
+function closeModal(){ $('#modal').hidden=true; document.body.style.overflow=''; }
+
+/* ---------- Standards ---------- */
+function renderStandards(){
+  $('#standardsList').innerHTML = DATA.standards.map(s=>`<article class="card std-card">
+    <h3>${esc(s.title)} <span class="badge ${s.badge==='مصري'?'orange':''}">${esc(s.badge)}</span><span class="badge gray">ملخص استرشادي</span></h3>
+    <div class="std-sub">${esc(s.sub)}</div>
+    <div class="std-desc">${esc(s.desc)}</div>
+    <ul class="std-points">${s.points.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>
+    <div class="std-use"><b>الاستخدام العملي:</b> ${esc(s.use)}</div>
+    <div class="small muted" style="margin-top:6px">هذا ملخص استرشادي وليس النص الرسمي للمعيار.</div>
+    <div class="std-foot"><a class="link-btn" href="${esc(s.url)}" target="_blank" rel="noopener">المصدر الرسمي</a></div>
+  </article>`).join('');
+}
+
+/* ---------- Checklists ---------- */
+let openChecklistId=null;
+function checkState(id){ const all=store.get('safety_checklists',{}); return all[id]||{checked:[],notes:{}}; }
+function saveCheckState(id,st){ const all=store.get('safety_checklists',{}); all[id]=st; store.set('safety_checklists',all); }
+function checklistProgress(cl){
+  const st=checkState(cl.id); const done=cl.items.filter((_,i)=>st.checked.includes(i)).length;
+  return {done,total:cl.items.length,pct:Math.round(done/cl.items.length*100)};
+}
+function renderChecklistCards(){
+  openChecklistId=null;
+  $('#checklistDetail').hidden=true; $('#checklistDetail').innerHTML='';
+  $('#checklistCards').hidden=false;
+  $('#checklistCards').innerHTML = DATA.checklists.map(cl=>{
+    const p=checklistProgress(cl);
+    return `<button class="check-card" data-checklist="${cl.id}">
+      <div class="c-ico">${svg(cl.icon,28)}</div><h3>${esc(cl.title)}</h3><p>${esc(cl.desc)}</p>
+      <div class="c-prog">${p.done} / ${p.total} • ${p.pct}%</div>
+    </button>`;
+  }).join('');
+}
+function openChecklist(id){
+  const cl=DATA.checklists.find(c=>c.id===id); if(!cl) return;
+  openChecklistId=id;
+  const st=checkState(id);
+  const p=checklistProgress(cl);
+  const setting=store.get('safety_settings',{});
+  $('#checklistCards').hidden=true;
+  const detail=$('#checklistDetail'); detail.hidden=false;
+  detail.innerHTML = `
+    <div class="check-head">
+      <div class="check-head-top"><h2 style="display:flex;align-items:center;gap:7px">${svg(cl.icon,24)} ${esc(cl.title)}</h2><button class="btn btn-light no-print" id="backToChecklists">رجوع</button></div>
+      <div class="muted small">${setting.facility?esc(setting.facility)+' — ':''}${esc(cl.desc)}</div>
+      <div class="progress"><i id="clProgBar" style="width:${p.pct}%"></i></div>
+      <div class="check-progress-text"><span id="clProgText">${p.done} من ${p.total} منجز</span><span id="clProgPct">${p.pct}%</span></div>
+    </div>
+    <div style="background:#fff4dc;border:1px solid #f6dfb0;border-radius:12px;padding:8px 10px;font-size:11.5px;color:#5a3c05;margin-bottom:8px">
+      <b>حالة التحقق:</b> البنود مستندة إلى قرار وزير العمل 250/2026 وقانون العمل 14/2025. مواد القرار 250 منقولة من مصدر ثانوي ولم تتم مطابقتها على الجريدة الرسمية؛ اضغط على أي مرجع لمراجعة نص المادة وحالة التحقق.
+    </div>
+    <div class="checklist-actions no-print">
+      <button class="btn btn-primary" id="printChecklist">${svg('print',16)} طباعة القائمة</button>
+      <button class="btn btn-light" id="resetChecklist">إعادة تعيين</button>
+    </div>
+    <div class="check-items">${cl.items.map((it,i)=>{
+      const done=st.checked.includes(i);
+      return `<div class="check-item ${done?'done':''}" data-ci="${i}">
+        <input type="checkbox" id="ci-${i}" ${done?'checked':''} aria-label="${esc(it[0])}">
+        <div class="ci-body">
+          <label class="ci-text" for="ci-${i}">${esc(it[0])}</label>
+          <div class="ci-refs">${it[1].map(rid=>{const a=articleById(rid);return a?`<button class="ref-chip" data-ref="${rid}">${esc(lawById(a.law).short)} ${esc(a.label)}</button>`:''}).join('')}</div>
+          <textarea class="check-note" data-note="${i}" placeholder="ملاحظة / إجراء تصحيحي..." rows="1">${esc(st.notes[i]||'')}</textarea>
+        </div>
+      </div>`;
+    }).join('')}</div>
+    <div class="legal-footnote">المراجع القانونية: قرار وزير العمل 250/2026 وقانون العمل 14/2025. اضغط على أي مرجع لعرض نص المادة.</div>`;
+  window.scrollTo(0,0);
+}
+function updateChecklistProgress(){
+  const cl=DATA.checklists.find(c=>c.id===openChecklistId); if(!cl) return;
+  const p=checklistProgress(cl);
+  $('#clProgBar').style.width=p.pct+'%';
+  $('#clProgText').textContent=`${p.done} من ${p.total} منجز`;
+  const pct=$('#clProgPct'); if(pct) pct.textContent=p.pct+'%';
+}
+
+/* ---------- Emergency plan ---------- */
+const emgFields = [
+  ['facility','اسم المنشأة / المشروع','مثال: شركة المقاولات — موقع كفر الزيات'],
+  ['address','العنوان / الموقع',''],
+  ['activity','نشاط المنشأة','مثال: أعمال مدنية وإنشاءات'],
+  ['workers','عدد العاملين',''],
+  ['area','المبنى / المساحة / عدد الطوابق',''],
+  ['officer','مسؤول السلامة والصحة المهنية',''],
+  ['phone','رقم التواصل',''],
+  ['team','فريق الطوارئ (الاسم — المهمة)','مثال: أحمد — قائد الإخلاء؛ محمود — الإسعاف؛ ...'],
+  ['assembly','نقطة التجمع','مثال: الساحة الشمالية أمام البوابة 2'],
+  ['exits','مخارج الطوارئ ومسارات الإخلاء',''],
+  ['fire','معدات مكافحة الحريق','مثال: 6 طفايات بودرة، صنابير حريق...'],
+  ['firstaid','الإسعافات الأولية','مثال: حقيبة إسعاف في مكتب الموقع + غرفة الإسعاف'],
+  ['hazmat','المواد الخطرة المخزنة',''],
+  ['contacts','جهات الاتصال الطارئة','الحماية المدنية 180، الإسعاف 123، الشرطة 122'],
+  ['drillDate','تاريخ تجربة الإخلاء المخططة',''],
+  ['drillTime','زمن الإخلاء المستهدف (دقيقة)','']
+];
+const emgScenarios = [['fire','حريق'],['chemical','تسرب مواد كيميائية'],['injury','إصابة / حالة طبية طارئة'],['collapse','انهيار / زلزال'],['power','انقطاع كهرباء'],['gas','تسرب غاز']];
+function emgFormData(){
+  const saved=store.get('safety_emg_form',{});
+  return saved;
+}
+function renderEmergency(){
+  const savedPlan=emgFormData();
+  if($('#emgOutput').dataset.generated==='1' || savedPlan.planHtml){
+    if(savedPlan.planHtml && !$('#emgOutput').innerHTML.trim()){
+      $('#emgOutput').innerHTML='<div class="plan-actions no-print"><button class="btn btn-primary" id="exportPlanWord">'+svg('download',16)+' تصدير Word</button><button class="btn btn-light" id="printPlan">'+svg('print',16)+' طباعة / PDF</button><button class="btn btn-light" id="editPlanToggle">تعديل</button><button class="btn btn-light" id="newPlan">إنشاء خطة جديدة</button></div>'+savedPlan.planHtml;
+      $('#emgOutput').dataset.generated='1';
+    }
+    $('#emgOutput').hidden=false; $('#emgForm').style.display='none'; return;
+  }
+  $('#emgForm').style.display='';
+  const s=emgFormData();
+  const setting=store.get('safety_settings',{});
+  const f=(k,label,ph)=>`<label class="field"><span>${label}</span><input data-emg="${k}" value="${esc(s[k]!==undefined?s[k]:(setting[k]||''))}" placeholder="${esc(ph||'')}"></label>`;
+  $('#emgForm').innerHTML = `
+    <div class="field-row">${f('facility','اسم المنشأة / المشروع','')}${f('activity','نشاط المنشأة','')}</div>
+    ${f('address','العنوان / الموقع','')}
+    <div class="field-row three">${f('workers','عدد العاملين','')}${f('area','المبنى / المساحة / الطوابق','')}${f('phone','رقم التواصل','')}</div>
+    ${f('officer','مسؤول السلامة والصحة المهنية','')}
+    ${f('team','فريق الطوارئ (الاسم — المهمة)','قائد إخلاء، مسؤول إنذار، مسعف، مسؤول إطفاء...')}
+    ${f('assembly','نقطة التجمع','')}
+    ${f('exits','مخارج الطوارئ ومسارات الإخلاء','')}
+    <div class="field-row">${f('fire','معدات مكافحة الحريق','')}${f('firstaid','الإسعافات الأولية','')}</div>
+    ${f('hazmat','المواد الخطرة المخزنة','')}
+    ${f('contacts','جهات الاتصال الطارئة','الحماية المدنية 180، الإسعاف 123، الشرطة 122')}
+    <div class="field"><span>سيناريوهات الطوارئ المشمولة</span><div class="chips" style="padding:2px 0 4px">${emgScenarios.map(([k,l])=>`<label class="chip" style="display:inline-flex;gap:5px;align-items:center"><input type="checkbox" data-emgsc="${k}" ${((s.scenarios&&s.scenarios.includes(k))||(!s.scenarios&&['fire','injury'].includes(k)))?'checked':''}> ${l}</label>`).join('')}</div></div>
+    <div class="field-row">${f('drillDate','تاريخ تجربة الإخلاء المخططة','')}${f('drillTime','زمن الإخلاء المستهدف (دقيقة)','')}</div>
+    <div class="form-actions"><button class="btn btn-primary" id="generatePlan">إنشاء الخطة</button><button class="btn btn-light" id="clearEmgForm">تفريغ الحقول</button></div>`;
+  if(s.planHtml && $('#emgOutput').innerHTML.trim()===''){ $('#emgOutput').innerHTML=s.planHtml; $('#emgOutput').hidden=false; $('#emgOutput').dataset.generated='1'; }
+}
+function collectEmg(){
+  const o={};
+  $$('[data-emg]').forEach(el=>o[el.dataset.emg]=el.value.trim());
+  o.scenarios=$$('[data-emgsc]').filter(x=>x.checked).map(x=>x.dataset.emgsc);
+  return o;
+}
+function buildPlanHtml(d){
+  const sc = emgScenarios.filter(([k])=>d.scenarios.includes(k)).map(([,l])=>l);
+  const teamLines = (d.team||'').split(/[؛;\n]+/).map(x=>x.trim()).filter(Boolean);
+  const teamRows = teamLines.length ? teamLines.map(l=>{const p=l.split(/[—\-–:]+/);return `<tr><td>${esc((p[0]||'').trim())}</td><td>${esc((p.slice(1).join(' - ')||'').trim())}</td></tr>`}).join('') : '<tr><td>—</td><td>—</td></tr>';
+  const scenarioText = sc.length?sc.join('، '):'حريق، إصابة';
+  const now=new Date(); const stamp=fmtDate(todayISO());
+  return `<div class="plan-paper" contenteditable="true" id="planPaper">
+    <h1>خطة الطوارئ والإخلاء</h1>
+    <div class="plan-meta">${esc(d.facility||'اسم المنشأة')} — ${esc(d.address||'العنوان')} • تاريخ الإعداد: ${stamp}</div>
+
+    <h2>1. بيانات المنشأة</h2>
+    <table><tr><th>البيان</th><th>التفاصيل</th></tr>
+      <tr><td>اسم المنشأة / المشروع</td><td>${esc(d.facility||'—')}</td></tr>
+      <tr><td>العنوان / الموقع</td><td>${esc(d.address||'—')}</td></tr>
+      <tr><td>النشاط</td><td>${esc(d.activity||'—')}</td></tr>
+      <tr><td>عدد العاملين</td><td>${esc(d.workers||'—')}</td></tr>
+      <tr><td>المبنى / المساحة / الطوابق</td><td>${esc(d.area||'—')}</td></tr>
+      <tr><td>مسؤول السلامة والصحة المهنية</td><td>${esc(d.officer||'—')} — ${esc(d.phone||'—')}</td></tr>
+      <tr><td>نقطة التجمع</td><td>${esc(d.assembly||'—')}</td></tr>
+    </table>
+
+    <h2>2. الغرض والنطاق</h2>
+    <p>تحدد هذه الخطة الإجراءات الواجبة لحماية العاملين والمترددين والمنشأة عند وقوع طارئ، وتشمل ${esc(scenarioText)}. وتُطبَّق على جميع العاملين والمقاولين والزوار داخل نطاق المنشأة.</p>
+    <p>تُراجع الخطة سنوياً أو عند تغيير النشاط أو المبنى أو المواد المخزنة أو بعد أي حادث جسيم، وتُبلَّغ الجهات المختصة بالتعديلات وفقاً للمادة (253) من قانون العمل رقم 14 لسنة 2025 والمادة (6) من قرار وزير العمل رقم 250 لسنة 2026.</p>
+
+    <h2>3. سيناريوهات الطوارئ المحتملة</h2>
+    <ul>${(sc.length?sc:['حريق','إصابة']).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+
+    <h2>4. فريق الطوارئ والمسؤوليات</h2>
+    <table><tr><th>الاسم</th><th>المهمة / المسؤولية</th></tr>${teamRows}</table>
+    <p>قائد الطوارئ: ${esc(d.officer||'—')} — يتولى التنسيق مع الجهات الخارجية وإعلان حالة الطوارئ.</p>
+
+    <h2>5. الإبلاغ والإنذار</h2>
+    <ul>
+      <li>عند اكتشاف الخطر: إبلاغ فوري للمشرف المباشر ومسؤول السلامة، وتشغيل جرس/إنذار الطوارئ.</li>
+      <li>الإنذار: صوتي متعدد الوسائط وإشارات ضوئية واضحة تصل لجميع الأماكن بما فيها دورات المياه والممرات.</li>
+      <li>الاتصال بالجهات الخارجية: ${esc(d.contacts||'الحماية المدنية 180 — الإسعاف 123 — الشرطة 122')}.</li>
+      <li>يُسجَّل وقت البلاغ واسم المبلّغ في سجل الحوادث.</li>
+    </ul>
+
+    <h2>6. الإخلاء ونقاط التجمع</h2>
+    <ul>
+      <li>مسارات ومخارج الطوارئ: ${esc(d.exits||'—')}.</li>
+      <li>نقطة التجمع: ${esc(d.assembly||'—')} — تُحدد بلافتة واضحة وتُحفظ خالية من العوائق.</li>
+      <li>عند سماع الإنذار: إيقاف العمل، فصل المعدات عند الإمكان، الخروج بهدوء من أقرب مخرج آمن وعدم العودة حتى إعلان انتهاء الطوارئ.</li>
+      <li>قائد الإخلاء يراجع الحضور عند نقطة التجمع ويرفع تقريراً فورياً بعدد المفقودين.</li>
+    </ul>
+
+    <h2>7. مكافحة الحريق والإسعافات الأولية</h2>
+    <ul>
+      <li>معدات مكافحة الحريق: ${esc(d.fire||'—')}.</li>
+      <li>الإسعافات الأولية: ${esc(d.firstaid||'—')}.</li>
+      <li>لا يحاول أي عامل الإطفاء إلا إذا كان مدرباً وعلى دراية بنوع الطفاية، مع عدم تعريض نفسه للخطر.</li>
+      <li>يُمنع استخدام الماء على الحرائق الكهربائية أو حرائق المواد القابلة للتفاعل.</li>
+    </ul>
+
+    <h2>8. المواد الخطرة</h2>
+    <p>${d.hazmat?esc(d.hazmat):'لا توجد مواد خطرة مخزنة أو لم تُحدد.'} — يُحفظ صحيفة بيانات السلامة (SDS) لكل مادة في مكان ظاهر، وتُستخدم مهمات الوقاية المناسبة عند التعامل معها.</p>
+
+    <h2>9. الفئات الخاصة</h2>
+    <p>يُعيَّن شخص مسؤول في كل وردية لمساعدة ذوي الإعاقة والسيدات الحوامل وكبار السن والمرضى، وتُخصص مناطق انتظار آمنة قريبة من مخارج الطوارئ عند الحاجة.</p>
+
+    <h2>10. تجربة الإخلاء</h2>
+    <table><tr><th>البند</th><th>التفاصيل</th></tr>
+      <tr><td>موعد التجربة</td><td>${esc(d.drillDate?fmtDate(d.drillDate):'—')}</td></tr>
+      <tr><td>السيناريو</td><td>${esc(sc[0]||'حريق')}</td></tr>
+      <tr><td>الزمن المستهدف</td><td>${esc(d.drillTime?d.drillTime+' دقيقة':'—')}</td></tr>
+      <tr><td>المشاركون</td><td>جميع العاملين والمقاولين في الموقع</td></tr>
+    </table>
+    <h3>خطوات التنفيذ</h3>
+    <ol>
+      <li>اجتماع قصير قبل التجربة لشرح السيناريو وتوزيع الأدوار.</li>
+      <li>إعلان بدء التجربة وتشغيل الإنذار.</li>
+      <li>إخلاء جميع الأفراد عبر مخارج الطوارئ إلى نقطة التجمع.</li>
+      <li>مراجعة الحضور وتسجيل زمن الإخلاء الكلي.</li>
+      <li>تقييم الأداء وتوثيق نقاط القوة والسلبيات والإجراءات التصحيحية.</li>
+    </ol>
+    <h3>سجل التقييم</h3>
+    <table><tr><th>الملاحظة</th><th>الإجراء التصحيحي</th><th>المسؤول</th><th>تاريخ الإغلاق</th></tr>
+      <tr><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+    </table>
+
+    <h2>11. المراجعة والتحديث</h2>
+    <p>تُراجع هذه الخطة مرة على الأقل سنوياً، وعند تغيير الموقع أو النشاط أو المعدات أو المواد الخطرة، وبعد كل حادث أو تجربة إخلاء. تُحفظ نسخة معتمدة لدى إدارة المنشأة ونسخة لدى مسؤول السلامة.</p>
+    <p style="margin-top:14px">إعداد: ${esc(d.officer||'—')} — التاريخ: ${stamp}</p>
+    <p style="font-size:10.5px;color:#666">حالة التحقق: مواد قانون العمل 14/2025 مطابقة للجريدة الرسمية؛ مواد قرار 250/2026 منقولة من مصدر ثانوي ولم تتم مطابقتها على الجريدة الرسمية.</p>
+  </div>`;
+}
+function generatePlan(){
+  const d=collectEmg();
+  store.set('safety_emg_form',d);
+  const html=buildPlanHtml(d);
+  const out=$('#emgOutput');
+  out.innerHTML=`<div class="plan-actions no-print">
+      <button class="btn btn-primary" id="exportPlanWord">${svg('download',16)} تصدير Word</button>
+      <button class="btn btn-light" id="printPlan">${svg('print',16)} طباعة / PDF</button>
+      <button class="btn btn-light" id="editPlanToggle">تعديل</button>
+      <button class="btn btn-light" id="newPlan">إنشاء خطة جديدة</button>
+    </div>${html}`;
+  out.hidden=false; out.dataset.generated='1';
+  $('#emgForm').style.display='none';
+  const saved=emgFormData(); saved.planHtml=html; store.set('safety_emg_form',saved);
+  window.scrollTo(0,0);
+  toast('تم إنشاء الخطة — يمكنك تعديل النصوص مباشرة');
+}
+function savePlanHtml(){ const el=$('#planPaper'); if(!el) return; const s=emgFormData(); s.planHtml=el.innerHTML; store.set('safety_emg_form',s); }
+function exportPlanWord(){
+  const el=$('#planPaper'); if(!el) return;
+  const header='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>خطة الطوارئ والإخلاء</title><style>body{font-family:Tahoma,Arial,sans-serif;direction:rtl;font-size:12pt;line-height:1.7}h1{text-align:center;color:#0d5c63}h2{color:#0d5c63;border-bottom:1px solid #0d5c63;padding-bottom:3px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #888;padding:5px;text-align:right}th{background:#e3f2f1}</style></head><body dir="rtl">';
+  download('خطة-الطوارئ-والإخلاء.doc', header+el.innerHTML+'</body></html>','application/msword');
+  toast('تم تنزيل ملف Word');
+}
+
+/* ---------- Risks ---------- */
+function riskLevel(score){
+  if(score<=4) return {label:'منخفض',cls:'lvl-low',color:'#15803d'};
+  if(score<=9) return {label:'متوسط',cls:'lvl-med',color:'#a16207'};
+  if(score<=16) return {label:'مرتفع',cls:'lvl-high',color:'#c2410c'};
+  return {label:'حرج',cls:'lvl-crit',color:'#b91c1c'};
+}
+function renderRisks(){
+  const risks=store.get('safety_risks',[]);
+  // Matrix
+  let cells='';
+  for(let s=5;s>=1;s--){
+    cells+=`<div class="mx-cell mx-head">شدة ${s}</div>`;
+    for(let l=1;l<=5;l++){
+      const score=l*s, lv=riskLevel(score), n=risks.filter(r=>Number(r.L)===l && Number(r.S)===s).length;
+      cells+=`<div class="mx-cell ${lv.cls}" title="احتمال ${l} × شدة ${s} = ${score}"><span class="mx-count">${n||''}</span><small>${score}</small></div>`;
+    }
+  }
+  const head='<div class="mx-cell mx-head"></div>'+[1,2,3,4,5].map(l=>`<div class="mx-cell mx-head">احتمال ${l}</div>`).join('');
+  $('#riskMatrix').innerHTML=`<div class="matrix">${head}${cells}</div>`;
+  $('#riskLegend').innerHTML=`<span><i style="background:#d9f2e1"></i>منخفض 1–4</span><span><i style="background:#fff1bf"></i>متوسط 5–9</span><span><i style="background:#ffe0b3"></i>مرتفع 10–16</span><span><i style="background:#ffc9c4"></i>حرج 17–25</span>`;
+  $('#riskEmpty').hidden=risks.length>0;
+  if(!risks.length){ $('#riskTableWrap').innerHTML=''; return; }
+  const sorted=[...risks].sort((a,b)=>b.L*b.S-a.L*a.S);
+  $('#riskTableWrap').innerHTML=`<table><thead><tr><th>#</th><th>النشاط</th><th>الخطر</th><th>النتيجة المحتملة</th><th>احتمال</th><th>شدة</th><th>الدرجة</th><th>المستوى</th><th>الضوابط</th><th>المسؤول</th><th></th></tr></thead><tbody>${sorted.map((r,i)=>{
+    const score=r.L*r.S, lv=riskLevel(score);
+    return `<tr><td>${i+1}</td><td>${esc(r.activity)}</td><td>${esc(r.hazard)}</td><td>${esc(r.consequence)}</td><td>${r.L}</td><td>${r.S}</td><td><b>${score}</b></td><td><span class="risk-score ${lv.cls}">${lv.label}</span></td><td>${esc(r.controls||'—')}</td><td>${esc(r.owner||'—')}</td><td><button class="del-btn" data-delrisk="${r.id}">حذف</button></td></tr>`;
+  }).join('')}</tbody></table>`;
+}
+function riskForm(r){
+  r=r||{activity:'',hazard:'',consequence:'',L:3,S:3,controls:'',owner:''};
+  $('#modalTitle').textContent=r.id?'تعديل خطر':'إضافة خطر';
+  $('#modalBody').innerHTML=`<div class="field"><span>النشاط / الموقع</span><input id="rActivity" value="${esc(r.activity)}" placeholder="مثال: أعمال السقالات — الواجهة الشمالية"></div>
+    <div class="field"><span>الخطر</span><input id="rHazard" value="${esc(r.hazard)}" placeholder="مثال: سقوط عامل من ارتفاع"></div>
+    <div class="field"><span>النتيجة المحتملة</span><input id="rConsequence" value="${esc(r.consequence)}" placeholder="مثال: إصابة خطيرة / وفاة"></div>
+    <div class="field-row"><label class="field"><span>الاحتمال (1–5)</span><select id="rL">${[1,2,3,4,5].map(n=>`<option value="${n}" ${Number(r.L)===n?'selected':''}>${n} — ${['نادر','غير محتمل','محتمل','مرجح','شبه مؤكد'][n-1]}</option>`).join('')}</select></label>
+    <label class="field"><span>الشدة (1–5)</span><select id="rS">${[1,2,3,4,5].map(n=>`<option value="${n}" ${Number(r.S)===n?'selected':''}>${n} — ${['طفيفة','بسيطة','متوسطة','شديدة','كارثية'][n-1]}</option>`).join('')}</select></label></div>
+    <div class="field"><span>الضوابط الحالية / الإجراءات المطلوبة</span><textarea id="rControls" placeholder="مثال: حواجز واقية، حزام أمان، تصريح عمل...">${esc(r.controls)}</textarea></div>
+    <div class="field"><span>المسؤول</span><input id="rOwner" value="${esc(r.owner)}"></div>
+    <div class="form-actions"><button class="btn btn-primary" id="saveRisk">حفظ</button><button class="btn btn-light" id="cancelRisk">إلغاء</button></div>`;
+  openModal();
+  $('#saveRisk').onclick=()=>{
+    const activity=$('#rActivity').value.trim(), hazard=$('#rHazard').value.trim();
+    if(!activity||!hazard){ toast('اكتب النشاط والخطر على الأقل'); return; }
+    const list=store.get('safety_risks',[]);
+    const item={id:r.id||uid(),activity,hazard,consequence:$('#rConsequence').value.trim(),L:Number($('#rL').value),S:Number($('#rS').value),controls:$('#rControls').value.trim(),owner:$('#rOwner').value.trim(),date:r.date||todayISO()};
+    if(r.id){ const i=list.findIndex(x=>x.id===r.id); if(i>=0) list[i]=item; } else list.push(item);
+    store.set('safety_risks',list); closeModal(); renderRisks(); toast('تم حفظ الخطر');
+  };
+  $('#cancelRisk').onclick=closeModal;
+}
+function exportRisksCSV(){
+  const risks=store.get('safety_risks',[]);
+  if(!risks.length){ toast('لا توجد بيانات'); return; }
+  const rows=[['النشاط','الخطر','النتيجة المحتملة','الاحتمال','الشدة','الدرجة','المستوى','الضوابط','المسؤول','التاريخ']];
+  risks.forEach(r=>{const s=r.L*r.S;rows.push([r.activity,r.hazard,r.consequence,r.L,r.S,s,riskLevel(s).label,r.controls,r.owner,r.date])});
+  downloadCSV('سجل-المخاطر.csv',rows); toast('تم تنزيل CSV');
+}
+
+/* ---------- Incidents ---------- */
+const INC_TYPES=[['fatality','وفاة'],['lta','إصابة وقت ضائع'],['medical','إصابة مسجلة (علاج طبي / عمل مقيد)'],['firstaid','إسعافات أولية'],['nearmiss','حادث وشيك']];
+function incStats(){
+  const inc=store.get('safety_incidents',[]);
+  const hours=Number(store.get('safety_hours',0))||0;
+  const rec=inc.filter(i=>['fatality','lta','medical'].includes(i.type)).length;
+  const lt=inc.filter(i=>['fatality','lta'].includes(i.type)).length;
+  const days=inc.reduce((s,i)=>s+(Number(i.daysLost)||0),0);
+  return {inc,hours,rec,lt,days,trir:hours>0?rec*200000/hours:null,ltifr:hours>0?lt*1000000/hours:null,sev:hours>0?days*200000/hours:null};
+}
+function fmtRate(n){ return n==null?'—':(Math.round(n*100)/100).toLocaleString('en-US'); }
+function renderIncidents(){
+  const st=incStats();
+  const hoursEl=$('#incHours'); if(document.activeElement!==hoursEl) hoursEl.value=st.hours||'';
+  $('#incKpis').innerHTML=`
+    <div class="kpi accent"><b>${fmtRate(st.trir)}</b><span>TRIR</span></div>
+    <div class="kpi accent"><b>${fmtRate(st.ltifr)}</b><span>LTIFR</span></div>
+    <div class="kpi"><b>${st.rec}</b><span>إصابة مسجلة</span></div>
+    <div class="kpi"><b>${st.days}</b><span>أيام غياب</span></div>`;
+  $('#incFormula').innerHTML = st.hours>0
+    ? `<div><b>TRIR</b> = <span dir="ltr">(${st.rec} × 200,000) ÷ ${st.hours.toLocaleString('en-US')} = ${fmtRate(st.trir)}</span></div>
+       <div style="margin-top:4px"><b>LTIFR</b> = <span dir="ltr">(${st.lt} × 1,000,000) ÷ ${st.hours.toLocaleString('en-US')} = ${fmtRate(st.ltifr)}</span></div>
+       <div style="margin-top:4px"><b>معدل الشدة</b> = <span dir="ltr">(${st.days} × 200,000) ÷ ${st.hours.toLocaleString('en-US')} = ${fmtRate(st.sev)}</span></div>
+       <div class="muted" style="margin-top:4px">الحوادث المسجلة: وفاة + وقت ضائع + علاج طبي/عمل مقيد. إصابات وقت الضائع: وفاة + وقت ضائع.</div>`
+    : `<div>أدخل إجمالي ساعات العمل لحساب المعدلات. المعادلات: <code>TRIR = (N × 200,000) ÷ H</code> و<code>LTIFR = (LT × 1,000,000) ÷ H</code>.</div>`;
+  $('#incEmpty').hidden=st.inc.length>0;
+  if(!st.inc.length){ $('#incTableWrap').innerHTML=''; return; }
+  const sorted=[...st.inc].sort((a,b)=>b.date.localeCompare(a.date));
+  $('#incTableWrap').innerHTML=`<table><thead><tr><th>التاريخ</th><th>النوع</th><th>الوصف</th><th>أيام الغياب</th><th>القسم</th><th></th></tr></thead><tbody>${sorted.map(i=>`<tr><td>${esc(fmtDate(i.date))}</td><td>${esc(INC_TYPES.find(t=>t[0]===i.type)?.[1]||i.type)}</td><td>${esc(i.desc)}</td><td>${Number(i.daysLost)||0}</td><td>${esc(i.dept||'—')}</td><td><button class="del-btn" data-delinc="${i.id}">حذف</button></td></tr>`).join('')}</tbody></table>`;
+}
+function incidentForm(){
+  $('#modalTitle').textContent='إضافة حادث';
+  $('#modalBody').innerHTML=`<div class="field"><span>التاريخ</span><input type="date" id="iDate" value="${todayISO()}"></div>
+    <div class="field"><span>النوع</span><select id="iType">${INC_TYPES.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div>
+    <div class="field"><span>الوصف</span><textarea id="iDesc" placeholder="وصف مختصر للحادث"></textarea></div>
+    <div class="field-row"><label class="field"><span>أيام الغياب</span><input type="number" id="iDays" min="0" value="0"></label><label class="field"><span>القسم / الموقع</span><input id="iDept"></label></div>
+    <div class="form-actions"><button class="btn btn-primary" id="saveInc">حفظ</button><button class="btn btn-light" id="cancelInc">إلغاء</button></div>`;
+  openModal();
+  $('#saveInc').onclick=()=>{
+    const desc=$('#iDesc').value.trim();
+    if(!desc){ toast('اكتب وصف الحادث'); return; }
+    const list=store.get('safety_incidents',[]);
+    list.push({id:uid(),date:$('#iDate').value||todayISO(),type:$('#iType').value,desc,daysLost:Number($('#iDays').value)||0,dept:$('#iDept').value.trim()});
+    store.set('safety_incidents',list); closeModal(); renderIncidents(); toast('تم حفظ الحادث');
+  };
+  $('#cancelInc').onclick=closeModal;
+}
+function exportIncidentsCSV(){
+  const st=incStats(); if(!st.inc.length){ toast('لا توجد بيانات'); return; }
+  const rows=[['التاريخ','النوع','الوصف','أيام الغياب','القسم']];
+  st.inc.forEach(i=>rows.push([i.date,INC_TYPES.find(t=>t[0]===i.type)?.[1]||i.type,i.desc,i.daysLost,i.dept]));
+  rows.push([]); rows.push(['إجمالي ساعات العمل',st.hours]); rows.push(['TRIR',fmtRate(st.trir)]); rows.push(['LTIFR',fmtRate(st.ltifr)]);
+  downloadCSV('سجل-الحوادث.csv',rows); toast('تم تنزيل CSV');
+}
+
+/* ---------- Settings ---------- */
+function renderSettings(){
+  const s=store.get('safety_settings',{});
+  $('#settingsForm').innerHTML=`
+    <div class="field"><span>اسم المنشأة / المشروع</span><input data-set="facility" value="${esc(s.facility||'')}"></div>
+    <div class="field"><span>العنوان / الموقع</span><input data-set="address" value="${esc(s.address||'')}"></div>
+    <div class="field"><span>نشاط المنشأة</span><input data-set="activity" value="${esc(s.activity||'')}"></div>
+    <div class="field-row"><label class="field"><span>مسؤول السلامة</span><input data-set="officer" value="${esc(s.officer||'')}"></label><label class="field"><span>رقم التواصل</span><input data-set="phone" value="${esc(s.phone||'')}" inputmode="tel"></label></div>
+    <div class="muted small">تُحفظ تلقائياً وتظهر في رأس القوائم والخطط.</div>`;
+  $$('[data-set]').forEach(el=>el.addEventListener('input',()=>{
+    const cur=store.get('safety_settings',{}); cur[el.dataset.set]=el.value.trim(); store.set('safety_settings',cur);
+  }));
+}
+function backupAll(){
+  const keys=['safety_settings','safety_checklists','safety_risks','safety_incidents','safety_hours','safety_emg_form'];
+  const obj={app:'safety-app',version:1,exportedAt:new Date().toISOString()};
+  keys.forEach(k=>obj[k]=store.get(k,null));
+  download('نسخة-احتياطية-السلامة.json', JSON.stringify(obj,null,2),'application/json');
+  toast('تم تنزيل النسخة الاحتياطية');
+}
+function restoreAll(file){
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const obj=JSON.parse(r.result);
+      if(!obj || obj.app!=='safety-app'){ toast('الملف غير صالح'); return; }
+      ['safety_settings','safety_checklists','safety_risks','safety_incidents','safety_hours','safety_emg_form'].forEach(k=>{ if(k in obj && obj[k]!=null) store.set(k,obj[k]); });
+      toast('تمت الاستعادة'); setTimeout(()=>location.reload(),600);
+    }catch(e){ toast('تعذر قراءة الملف'); }
+  };
+  r.readAsText(file);
+}
+function resetAll(){
+  if(!confirm('سيتم مسح كل البيانات المحفوظة على الجهاز. متابعة؟')) return;
+  ['safety_settings','safety_checklists','safety_risks','safety_incidents','safety_hours','safety_emg_form'].forEach(k=>store.del(k));
+  toast('تم مسح البيانات'); setTimeout(()=>location.reload(),500);
+}
+
+/* ---------- Events ---------- */
+document.addEventListener('click', e=>{
+  const t=e.target;
+  const goBtn=t.closest('[data-go]');
+  if(goBtn){ go(goBtn.dataset.go); return; }
+  if(t.closest('#menuBtn')){ openDrawer(); return; }
+  if(t.closest('#drawerClose')||t.closest('#scrim')){ closeDrawer(); return; }
+  if(t.closest('#modalClose')){ closeModal(); return; }
+  if(t.id==='modal'){ closeModal(); return; }
+  const lf=t.closest('[data-lawfilter]'); if(lf){ lawFilter=lf.dataset.lawfilter; renderLibrary(); return; }
+  const tog=t.closest('[data-toggle]');
+  if(tog){
+    const card=tog.closest('.article-card'); const a=articleById(tog.dataset.toggle);
+    const open=!card.classList.contains('open');
+    card.classList.toggle('open',open);
+    tog.textContent=open?'إخفاء':'عرض';
+    const full=$('.article-full',card), foot=$('.article-foot',card);
+    full.hidden=!open; foot.hidden=!open;
+    if(open && !full.innerHTML){
+      let html=esc(a.text);
+      const q=norm(lawQuery).replace(/ماده/g,' ').trim();
+      if(q){ q.split(/\s+/).filter(x=>x.length>1).forEach(tok=>{ try{ html=html.replace(new RegExp('('+tok.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi'),'<mark>$1</mark>'); }catch(err){} }); }
+      full.innerHTML=html;
+    }
+    return;
+  }
+  const cp=t.closest('[data-copy]');
+  if(cp){ const a=articleById(cp.dataset.copy); if(a){ navigator.clipboard?.writeText(a.text).then(()=>toast('تم نسخ النص')).catch(()=>toast('تعذر النسخ')); } return; }
+  const cc=t.closest('[data-checklist]'); if(cc){ openChecklist(cc.dataset.checklist); return; }
+  if(t.closest('#backToChecklists')){ renderChecklistCards(); return; }
+  if(t.closest('#printChecklist')){ document.body.classList.add('print-check'); window.print(); setTimeout(()=>document.body.classList.remove('print-check'),800); return; }
+  if(t.closest('#resetChecklist')){ if(openChecklistId && confirm('إعادة تعيين إجابات هذه القائمة؟')){ saveCheckState(openChecklistId,{checked:[],notes:{}}); openChecklist(openChecklistId); } return; }
+  const ref=t.closest('[data-ref]'); if(ref){ openArticle(ref.dataset.ref); return; }
+  if(t.closest('#generatePlan')){ generatePlan(); return; }
+  if(t.closest('#clearEmgForm')){ store.set('safety_emg_form',{}); $('#emgOutput').hidden=true; $('#emgOutput').innerHTML=''; $('#emgOutput').dataset.generated='0'; $('#emgForm').style.display=''; renderEmergency(); return; }
+  if(t.closest('#exportPlanWord')){ exportPlanWord(); return; }
+  if(t.closest('#printPlan')){ document.body.classList.add('print-plan'); window.print(); setTimeout(()=>document.body.classList.remove('print-plan'),800); return; }
+  if(t.closest('#editPlanToggle')){ const p=$('#planPaper'); if(p){ p.focus(); toast('يمكنك تعديل النص مباشرة'); } return; }
+  if(t.closest('#newPlan')){ $('#emgOutput').hidden=true; $('#emgOutput').innerHTML=''; $('#emgOutput').dataset.generated='0'; $('#emgForm').style.display=''; const s=emgFormData(); delete s.planHtml; store.set('safety_emg_form',s); renderEmergency(); return; }
+  if(t.closest('#addRiskBtn')){ riskForm(); return; }
+  if(t.closest('#printRisks')){ document.body.classList.add('print-risk'); window.print(); setTimeout(()=>document.body.classList.remove('print-risk'),800); return; }
+  if(t.closest('#exportRisks')){ exportRisksCSV(); return; }
+  const dr=t.closest('[data-delrisk]'); if(dr){ if(confirm('حذف هذا الخطر؟')){ store.set('safety_risks',store.get('safety_risks',[]).filter(x=>x.id!==dr.dataset.delrisk)); renderRisks(); } return; }
+  if(t.closest('#addIncidentBtn')){ incidentForm(); return; }
+  if(t.closest('#printIncidents')){ document.body.classList.add('print-inc'); window.print(); setTimeout(()=>document.body.classList.remove('print-inc'),800); return; }
+  if(t.closest('#exportIncidents')){ exportIncidentsCSV(); return; }
+  const di=t.closest('[data-delinc]'); if(di){ if(confirm('حذف هذا الحادث؟')){ store.set('safety_incidents',store.get('safety_incidents',[]).filter(x=>x.id!==di.dataset.delinc)); renderIncidents(); } return; }
+  if(t.closest('#backupBtn')){ backupAll(); return; }
+  if(t.closest('#resetBtn')){ resetAll(); return; }
+});
+document.addEventListener('change', e=>{
+  const t=e.target;
+  if(t.matches('#lawSearch')){}
+  if(t.matches('#restoreInput') && t.files && t.files[0]){ restoreAll(t.files[0]); return; }
+  if(t.matches('.check-item input[type=checkbox]')){
+    const item=t.closest('.check-item'); const i=Number(item.dataset.ci); const st=checkState(openChecklistId);
+    if(t.checked){ if(!st.checked.includes(i)) st.checked.push(i); } else { st.checked=st.checked.filter(x=>x!==i); }
+    saveCheckState(openChecklistId,st); item.classList.toggle('done',t.checked); updateChecklistProgress();
+    return;
+  }
+  if(t.matches('#incHours')){ store.set('safety_hours',Number(t.value)||0); renderIncidents(); return; }
+});
+document.addEventListener('input', e=>{
+  const t=e.target;
+  if(t.matches('#lawSearch')){ lawQuery=t.value; $('#lawSearchClear').hidden=!lawQuery; renderLibrary(); return; }
+  if(t.matches('.check-note')){
+    const i=Number(t.dataset.note); const st=checkState(openChecklistId); st.notes[i]=t.value; saveCheckState(openChecklistId,st); return;
+  }
+  if(t.matches('#planPaper')||t.closest('#planPaper')){ savePlanHtml(); return; }
+  if(t.matches('[data-emg]')||t.matches('[data-emgsc]')){
+    const cur=collectEmg(); store.set('safety_emg_form',cur); return;
+  }
+});
+$('#lawSearchClear').addEventListener('click',()=>{ lawQuery=''; $('#lawSearch').value=''; $('#lawSearchClear').hidden=true; renderLibrary(); });
+
+/* PWA install + offline */
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt', e=>{ e.preventDefault(); deferredPrompt=e; $('#installBtn').hidden=false; });
+$('#installBtn').addEventListener('click', async ()=>{ if(!deferredPrompt) return; deferredPrompt.prompt(); try{ await deferredPrompt.userChoice; }catch(e){} deferredPrompt=null; $('#installBtn').hidden=true; });
+function updateOnline(){ $('#offlinePill').hidden=navigator.onLine; }
+window.addEventListener('online',updateOnline); window.addEventListener('offline',updateOnline);
+updateOnline();
+if('serviceWorker' in navigator){ window.addEventListener('load',()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); }); }
+
+/* init */
+renderHome(); renderLibrary(); renderStandards(); renderChecklistCards();
+go('home');
+})();
