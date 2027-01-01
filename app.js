@@ -49,7 +49,7 @@ function csvCell(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }
 function downloadCSV(name, rows){ const csv='\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n'); download(name,csv,'text/csv;charset=utf-8'); }
 
 /* ---------- Navigation ---------- */
-const views = ['home','library','standards','checklists','emergency','risks','incidents','settings'];
+const views = ['home','library','standards','checklists','permits','emergency','risks','incidents','settings'];
 let currentView='home';
 function go(view){
   if(!views.includes(view)) view='home';
@@ -61,6 +61,7 @@ function go(view){
   if(view==='library') renderLibrary();
   if(view==='standards') renderStandards();
   if(view==='checklists') { if(!openChecklistId) renderChecklistCards(); }
+  if(view==='permits') renderPermits();
   if(view==='emergency') renderEmergency();
   if(view==='risks') renderRisks();
   if(view==='incidents') renderIncidents();
@@ -497,6 +498,269 @@ function exportIncidentsCSV(){
   downloadCSV('سجل-الحوادث.csv',rows); toast('تم تنزيل CSV');
 }
 
+
+/* ---------- Permits & Inspections ---------- */
+const PD = window.PERMITS_DATA || {permits:[],inspections:[]};
+let permitTab='permits';
+let currentPermit=null;
+let permitSaveTimer=null;
+function permitTypeById(id){ return [...PD.permits,...PD.inspections].find(p=>p.id===id); }
+function permitDraftKey(id){ return 'safety_permit_draft_'+id; }
+function permitNo(prefix){ const d=new Date(); const p=n=>String(n).padStart(2,'0'); return (prefix||'P')+'-'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+Math.floor(1000+Math.random()*9000); }
+function renderPermits(){
+  const saved=store.get('safety_permits',[]);
+  const tabs=[['permits','التصاريح',PD.permits.length],['inspections','الفحوصات',PD.inspections.length],['saved','المحفوظة',saved.length]];
+  $('#permitTabs').innerHTML=tabs.map(([id,l,n])=>`<button class="chip ${permitTab===id?'active':''}" data-permit-tab="${id}">${l} <small style="opacity:.75">(${n})</small></button>`).join('');
+  const form=$('#permitFormArea'); form.hidden=true; form.innerHTML='';
+  $('#permitCards').hidden=false; $('#permitSaved').hidden=false;
+  if(permitTab==='saved'){
+    $('#permitCards').innerHTML='';
+    $('#permitSaved').innerHTML = saved.length ? `<div class="section-title">التصاريح والفحوصات المحفوظة</div>`+[...saved].sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).map(p=>{
+      const t=permitTypeById(p.typeId);
+      return `<div class="saved-permit"><div class="sp-main"><b>${esc(t?t.title:p.typeId)} — ${esc(p.no||'')}</b><small>${esc(p.date?fmtDate(p.date):'')} • آخر حفظ: ${esc(fmtStamp(p.updatedAt))}</small></div><div style="display:flex;gap:6px"><button class="btn btn-light" data-open-permit="${p.id}">فتح</button><button class="del-btn" data-del-permit="${p.id}">حذف</button></div></div>`;
+    }).join('') : '<div class="empty">مفيش تصاريح أو فحوصات محفوظة بعد.</div>';
+    return;
+  }
+  const list=permitTab==='permits'?PD.permits:PD.inspections;
+  $('#permitSaved').innerHTML='';
+  $('#permitCards').innerHTML=list.map(t=>`<button class="permit-card" data-permit-type="${t.id}">
+    <span class="pc-ico">${svg(t.icon,30)}</span>
+    <span><h3>${esc(t.title)}</h3><p>${esc(t.desc)}</p><span class="pc-meta">${t.kind==='medical'?'نموذج فحص طبي':(t.kind==='inspection'?'نموذج فحص':'نموذج تصريح')} • ${t.refs?t.refs.length:0} مرجع قانوني</span></span>
+  </button>`).join('');
+}
+function permitHeader(type,d){
+  const f=d.f||{};
+  const v=k=>esc(f[k]||'');
+  if(type.kind==='medical'){
+    return `<h2>1. بيانات العامل والفحص</h2>
+      <div class="pp-grid">
+        <label class="pp-field">رقم النموذج<input dir="ltr" style="text-align:left" data-pf="no" value="${v('no')}"></label>
+        <label class="pp-field">تاريخ الفحص<input dir="ltr" style="text-align:left" type="date" data-pf="date" value="${v('date')}"></label>
+        <label class="pp-field">صلاحية الفحص (شهور)<input type="number" data-pf="validity" value="${v('validity')||12}"></label>
+        <label class="pp-field">السن<input type="number" data-pf="age" value="${v('age')}"></label>
+      </div>
+      <div class="pp-grid">
+        <label class="pp-field">المنشأة<input data-pf="facility" value="${v('facility')}"></label>
+        <label class="pp-field">اسم العامل<input data-pf="employee" value="${v('employee')}"></label>
+        <label class="pp-field">الرقم الوظيفي<input data-pf="employeeId" value="${v('employeeId')}"></label>
+        <label class="pp-field">الوظيفة / المهمة<input data-pf="job" value="${v('job')}"></label>
+        <label class="pp-field">القسم<input data-pf="department" value="${v('department')}"></label>
+        <label class="pp-field">الطبيب الفاحص<input data-pf="examiner" value="${v('examiner')}"></label>
+        <label class="pp-field" style="grid-column:1/-1">الجهة / العيادة<input data-pf="clinic" value="${v('clinic')}"></label>
+      </div>`;
+  }
+  if(type.kind==='inspection'){
+    return `<h2>1. بيانات المعدة والفحص</h2>
+      <div class="pp-grid">
+        <label class="pp-field">رقم النموذج<input dir="ltr" style="text-align:left" data-pf="no" value="${v('no')}"></label>
+        <label class="pp-field">تاريخ الفحص<input dir="ltr" style="text-align:left" type="date" data-pf="date" value="${v('date')}"></label>
+        <label class="pp-field">تاريخ الفحص القادم<input dir="ltr" style="text-align:left" type="date" data-pf="nextDue" value="${v('nextDue')}"></label>
+        <label class="pp-field">الفاحص<input data-pf="inspector" value="${v('inspector')}"></label>
+      </div>
+      <div class="pp-grid">
+        <label class="pp-field">المنشأة<input data-pf="facility" value="${v('facility')}"></label>
+        <label class="pp-field">الموقع<input data-pf="location" value="${v('location')}"></label>
+        <label class="pp-field">نوع المعدة<input data-pf="equipmentType" value="${v('equipmentType')}"></label>
+        <label class="pp-field">رقم / كود المعدة<input data-pf="equipmentId" value="${v('equipmentId')}"></label>
+        <label class="pp-field">السعة / الحمولة<input data-pf="capacity" value="${v('capacity')}"></label>
+        <label class="pp-field">المالك / المقاول<input data-pf="owner" value="${v('owner')}"></label>
+      </div>`;
+  }
+  return `<h2>1. بيانات الموقع والتصريح</h2>
+    <div class="pp-grid">
+      <label class="pp-field">رقم التصريح<input dir="ltr" style="text-align:left" data-pf="no" value="${v('no')}"></label>
+      <label class="pp-field">التاريخ<input dir="ltr" style="text-align:left" type="date" data-pf="date" value="${v('date')}"></label>
+    </div>
+    <div class="pp-grid three">
+      <label class="pp-field">عدد العاملين<input type="number" data-pf="workers" value="${v('workers')}"></label>
+      <label class="pp-field">من وقت<input dir="ltr" style="text-align:left" type="text" inputmode="numeric" placeholder="HH:MM" maxlength="5" data-pf="from" value="${v('from')}"></label>
+      <label class="pp-field">إلى وقت<input dir="ltr" style="text-align:left" type="text" inputmode="numeric" placeholder="HH:MM" maxlength="5" data-pf="to" value="${v('to')}"></label>
+    </div>
+    <div class="pp-grid">
+      <label class="pp-field">المنشأة<input data-pf="facility" value="${v('facility')}"></label>
+      <label class="pp-field">الموقع<input data-pf="location" value="${v('location')}"></label>
+      <label class="pp-field">المقاول / الجهة المنفذة<input data-pf="contractor" value="${v('contractor')}"></label>
+      <label class="pp-field">المشرف المسؤول<input data-pf="supervisor" value="${v('supervisor')}"></label>
+      <label class="pp-field">مسؤول التصاريح<input data-pf="issuer" value="${v('issuer')}"></label>
+      <label class="pp-field">مستلم التصريح<input data-pf="receiver" value="${v('receiver')}"></label>
+    </div>
+    <label class="pp-field" style="margin-top:7px">وصف العمل<input data-pf="work" value="${v('work')}"></label>`;
+}
+function checksHtml(list, arr, attr){
+  const set=new Set((arr||[]).map(Number));
+  return `<div class="pp-checks">${list.map((x,i)=>`<label class="pp-check"><input type="checkbox" data-${attr}="${i}" ${set.has(i)?'checked':''}><span>${esc(x)}</span></label>`).join('')}</div>`;
+}
+function testsHtml(type,d){
+  if(!type.tests||!type.tests.length) return '';
+  const t=d.tests||{};
+  return `<h2>الاختبارات والقياسات</h2>${type.tests.map(g=>`<table><tr><th>القياس</th><th>القيمة</th><th>الوقت</th><th>ملاحظات</th></tr>${g.fields.map(f=>`<tr><td>${esc(f)}</td><td><input data-ptest="${esc(g.id)}:${esc(f)}" value="${esc(t[g.id+':'+f]||'')}" style="width:100%;border:0;background:transparent"></td><td><input type="text" inputmode="numeric" placeholder="HH:MM" maxlength="5" data-ptest="${esc(g.id)}:${esc(f)}__time" value="${esc(t[g.id+':'+f+'__time']||'')}" style="border:0;background:transparent"></td><td><input data-ptest="${esc(g.id)}:${esc(f)}__note" value="${esc(t[g.id+':'+f+'__note']||'')}" style="width:100%;border:0;background:transparent"></td></tr>`).join('')}</table>`).join('')}`;
+}
+function rolesHtml(type,d){
+  const r=d.roles||{};
+  return `<h2>الأسماء والتوقيعات</h2><table><tr><th>الدور</th><th>الاسم</th><th>التوقيع</th></tr>${(type.roles||[]).map(x=>`<tr><td>${esc(x)}</td><td><input data-prole="${esc(x)}" value="${esc(r[x]||'')}" style="width:100%;border:0;background:transparent"></td><td style="height:34px"></td></tr>`).join('')}</table>`;
+}
+function permitFormHtml(type,d){
+  const f=d.f||{};
+  let html=`<div class="permit-paper" id="permitPaper">
+    <h1>${esc(type.title)}</h1>`;
+  html+=permitHeader(type,d);
+  if(type.kind==='permit'){
+    html+=`<h2>2. المخاطر المحتملة</h2>${checksHtml(type.hazards,d.h,'ph')}`;
+    html+=`<h2>3. الضوابط قبل بدء العمل</h2>${checksHtml(type.pre,d.pre,'ppre')}`;
+    html+=`<h2>4. الضوابط أثناء العمل</h2>${checksHtml(type.during,d.during,'pduring')}`;
+    html+=testsHtml(type,d);
+    html+=rolesHtml(type,d);
+    html+=`<h2>5. الإغلاق بعد انتهاء العمل</h2>${checksHtml(type.close,d.close,'pclose')}`;
+  } else if(type.kind==='inspection'){
+    html+=`<h2>2. بنود الفحص</h2>${checksHtml(type.items,d.items,'pitem')}`;
+    html+=`<h2>3. نتيجة الفحص</h2>
+      <div class="pp-grid three">
+        <label class="pp-field">النتيجة<select data-presult><option value="">اختر</option>${['صالح للاستخدام','صالح بملاحظات','غير صالح — خارج الخدمة'].map(x=>`<option ${d.result===x?'selected':''}>${x}</option>`).join('')}</select></label>
+        <label class="pp-field">تاريخ الإصلاح / المتابعة<input type="date" data-pf="repairDate" value="${esc(f.repairDate||'')}"></label>
+        <label class="pp-field">المسؤول عن الإصلاح<input data-pf="repairBy" value="${esc(f.repairBy||'')}"></label>
+      </div>
+      <label class="pp-field">العيوب والملاحظات<textarea data-pdefects rows="3">${esc(d.defects||'')}</textarea></label>`;
+    html+=rolesHtml(type,d);
+  } else {
+    html+=`<h2>2. العلامات الحيوية</h2>
+      <div class="pp-grid three">
+        <label class="pp-field">الطول (سم)<input data-pf="height" value="${esc(f.height||'')}"></label>
+        <label class="pp-field">الوزن (كجم)<input data-pf="weight" value="${esc(f.weight||'')}"></label>
+        <label class="pp-field">ضغط الدم<input data-pf="bp" value="${esc(f.bp||'')}"></label>
+        <label class="pp-field">النبض<input data-pf="pulse" value="${esc(f.pulse||'')}"></label>
+        <label class="pp-field">الحرارة<input data-pf="temp" value="${esc(f.temp||'')}"></label>
+        <label class="pp-field">سكر الدم<input data-pf="sugar" value="${esc(f.sugar||'')}"></label>
+        <label class="pp-field">الرؤية يمين/يسار<input data-pf="vision" value="${esc(f.vision||'')}"></label>
+        <label class="pp-field">السمع<input data-pf="hearing" value="${esc(f.hearing||'')}"></label>
+      </div>
+      <label class="pp-field">أمراض مزمنة / أدوية / حساسية<textarea data-pf="history" rows="2">${esc(f.history||'')}</textarea></label>`;
+    html+=`<h2>3. الفحص السريري</h2>${checksHtml(type.items,d.items,'pitem')}`;
+    html+=`<h2>4. قرار اللياقة</h2>
+      <div class="pp-grid">
+        <label class="pp-field">القرار<select data-pdecision><option value="">اختر</option>${['لائق طبياً للعمل','لائق مع قيود','غير لائق مؤقتاً','غير لائق'].map(x=>`<option ${d.decision===x?'selected':''}>${x}</option>`).join('')}</select></label>
+        <label class="pp-field">تاريخ الفحص القادم<input dir="ltr" style="text-align:left" type="date" data-pf="nextExam" value="${esc(f.nextExam||'')}"></label>
+      </div>
+      <label class="pp-field">القيود والتوصيات<textarea data-prestrictions rows="3">${esc(d.restrictions||'')}</textarea></label>
+      <label class="pp-field">توصيات إضافية<textarea data-precommendations rows="2">${esc(d.recommendations||'')}</textarea></label>`;
+    html+=`<h2>5. التوقيعات</h2><div class="pp-sign"><div><b>الطبيب الفاحص</b></div><div><b>مسؤول السلامة</b></div><div><b>العامل</b></div><div><b>صاحب العمل / من يفوضه</b></div></div>`;
+  }
+  html+=`<label class="pp-field" style="margin-top:8px">ملاحظات عامة<textarea data-pnotes rows="2">${esc(d.notes||'')}</textarea></label>`;
+  html+=`<div class="pp-note">المراجع القانونية: ${[...new Set(type.refs||[])].map(id=>{const a=articleById(id);return a?esc(lawById(a.law).short+' '+a.label):'';}).filter(Boolean).join(' • ')} — اضغط على أي مرجع من المكتبة لمراجعة نصه وحالة التحقق. النموذج للاسترشاد ويجب اعتماده من مسؤول السلامة المختص.</div>`;
+  html+=`</div>`;
+  return html;
+}
+function openPermitForm(typeId, instanceId){
+  const type=permitTypeById(typeId); if(!type) return;
+  let data={f:{},h:[],pre:[],during:[],close:[],items:[],tests:{},roles:{},notes:''};
+  let inst=null;
+  if(instanceId){
+    const list=store.get('safety_permits',[]); inst=list.find(x=>x.id===instanceId);
+    if(inst){ data=JSON.parse(JSON.stringify(inst.data||data)); }
+  } else {
+    const draft=store.get(permitDraftKey(typeId),null);
+    if(draft) data=JSON.parse(JSON.stringify(draft));
+  }
+  data.f=data.f||{};
+  if(!data.f.no) data.f.no=permitNo(type.kind==='permit'?'P':(type.kind==='medical'?'MED':'INS'));
+  if(!data.f.date) data.f.date=todayISO();
+  if(type.kind==='permit' && !data.f.facility){ const st=store.get('safety_settings',{}); if(st.facility) data.f.facility=st.facility; if(st.address) data.f.location=st.address; if(st.officer) data.f.issuer=st.officer; }
+  if(type.kind!=='permit' && !data.f.facility){ const st=store.get('safety_settings',{}); if(st.facility) data.f.facility=st.facility; }
+  currentPermit={typeId,instanceId:instanceId||null,data};
+  $('#permitCards').hidden=true; $('#permitSaved').hidden=true; $('#permitTabs').style.display='none';
+  const area=$('#permitFormArea'); area.hidden=false;
+  area.innerHTML=`<div class="permit-form-head"><div><h2>${esc(type.title)}</h2><div class="muted small">${esc(type.desc)}</div></div><button class="btn btn-light" id="backFromPermit">رجوع</button></div>
+    <div class="permit-actions"><button class="btn btn-primary" id="savePermitBtn">حفظ</button><button class="btn btn-light" id="printPermitBtn">${svg('print',16)} طباعة</button><button class="btn btn-light" id="exportPermitBtn">${svg('download',16)} Word</button><button class="btn btn-light" id="newPermitBtn">نموذج جديد</button></div>
+    <div class="permit-save-note" id="permitSaveNote">${instanceId?'نموذج محفوظ':'مسودة جديدة'}</div>
+    ${permitFormHtml(type,data)}`;
+  window.scrollTo(0,0);
+}
+function collectPermitForm(){
+  if(!currentPermit) return null;
+  const d={f:{},h:[],pre:[],during:[],close:[],items:[],tests:{},roles:{},notes:''};
+  $$('#permitFormArea [data-pf]').forEach(el=>{ d.f[el.dataset.pf]=el.value; });
+  const getChecked=attr=>$$('#permitFormArea [data-'+attr+']').filter(x=>x.checked).map(x=>Number(x.dataset[attr]));
+  d.h=getChecked('ph'); d.pre=getChecked('ppre'); d.during=getChecked('pduring'); d.close=getChecked('pclose'); d.items=getChecked('pitem');
+  $$('#permitFormArea [data-ptest]').forEach(el=>{ d.tests[el.dataset.ptest]=el.value; });
+  $$('#permitFormArea [data-prole]').forEach(el=>{ d.roles[el.dataset.prole]=el.value; });
+  const res=$('#permitFormArea [data-presult]'); if(res) d.result=res.value;
+  const dec=$('#permitFormArea [data-pdecision]'); if(dec) d.decision=dec.value;
+  const def=$('#permitFormArea [data-pdefects]'); if(def) d.defects=def.value;
+  const rstr=$('#permitFormArea [data-prestrictions]'); if(rstr) d.restrictions=rstr.value;
+  const rec=$('#permitFormArea [data-precommendations]'); if(rec) d.recommendations=rec.value;
+  const notes=$('#permitFormArea [data-pnotes]'); if(notes) d.notes=notes.value;
+  return d;
+}
+function autoSavePermit(){
+  if(!currentPermit) return;
+  clearTimeout(permitSaveTimer);
+  permitSaveTimer=setTimeout(()=>{
+    if(!currentPermit) return;
+    const d=collectPermitForm(); currentPermit.data=d;
+    store.set(permitDraftKey(currentPermit.typeId),d);
+    const n=$('#permitSaveNote'); if(n) n.textContent='مسودة محفوظة تلقائياً — '+new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+  },500);
+}
+function savePermit(){
+  if(!currentPermit) return;
+  const d=collectPermitForm(); currentPermit.data=d;
+  const list=store.get('safety_permits',[]);
+  if(currentPermit.instanceId){
+    const i=list.findIndex(x=>x.id===currentPermit.instanceId);
+    if(i>=0) list[i]={...list[i],no:d.f.no,date:d.f.date,data:d,updatedAt:new Date().toISOString()};
+  } else {
+    currentPermit.instanceId=uid();
+    list.push({id:currentPermit.instanceId,typeId:currentPermit.typeId,no:d.f.no,date:d.f.date,data:d,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
+  }
+  store.set('safety_permits',list);
+  store.set(permitDraftKey(currentPermit.typeId),d);
+  const n=$('#permitSaveNote'); if(n) n.textContent='تم الحفظ — '+new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+  toast('تم حفظ النموذج');
+}
+function permitPrintableHtml(){
+  const el=$('#permitPaper'); if(!el) return '';
+  const clone=el.cloneNode(true);
+  clone.querySelectorAll('input').forEach(inp=>{
+    const span=document.createElement('span');
+    if(inp.type==='checkbox'){ span.textContent=(inp.checked?'☑ ':'☐ '); inp.replaceWith(span); return; }
+    span.textContent=(inp.type==='date'&&inp.value)?fmtDate(inp.value):(inp.value||'');
+    inp.replaceWith(span);
+  });
+  clone.querySelectorAll('select').forEach(sel=>{
+    const span=document.createElement('span'); span.textContent=(sel.value&&sel.options[sel.selectedIndex])?sel.options[sel.selectedIndex].text:''; sel.replaceWith(span);
+  });
+  clone.querySelectorAll('textarea').forEach(ta=>{ const span=document.createElement('span'); span.textContent=ta.value||''; ta.replaceWith(span); });
+  return clone.innerHTML;
+}
+function printPermitForm(){
+  const paper=$('#permitPaper'); if(!paper||!currentPermit) return;
+  const backup=paper.innerHTML;
+  paper.innerHTML=permitPrintableHtml();
+  document.body.classList.add('print-permit');
+  let done=false;
+  const restore=()=>{ if(done) return; done=true; document.body.classList.remove('print-permit'); paper.innerHTML=backup; window.removeEventListener('afterprint',restore); };
+  window.addEventListener('afterprint',restore);
+  window.print();
+  setTimeout(restore,2000);
+}
+function exportPermitWord(){
+  const el=$('#permitPaper'); if(!el||!currentPermit) return;
+  const type=permitTypeById(currentPermit.typeId);
+  const header='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>'+esc(type.title)+'</title><style>body{font-family:Tahoma,Arial,sans-serif;direction:rtl;font-size:11pt;line-height:1.6}h1{text-align:center;color:#0d5c63}h2{color:#0d5c63;border-bottom:1px solid #0d5c63;padding-bottom:3px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #777;padding:4px;text-align:right}th{background:#e3f2f1}input{border:0;background:transparent}</style></head><body dir="rtl">';
+  download((type.title+' - '+(currentPermit.data.f.no||'')).replace(/[\\/:*?"<>|]/g,'-')+'.doc', header+permitPrintableHtml()+'</body></html>','application/msword');
+  toast('تم تنزيل Word');
+}
+function fmtStamp(iso){
+  if(!iso) return '';
+  try{ const d=new Date(iso); if(isNaN(d)) return String(iso).slice(0,16).replace('T',' ');
+    return d.toLocaleString('en-GB',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+  }catch(e){ return String(iso).slice(0,16).replace('T',' '); }
+}
+function deleteSavedPermit(id){
+  if(!confirm('حذف هذا النموذج المحفوظ؟')) return;
+  store.set('safety_permits',store.get('safety_permits',[]).filter(x=>x.id!==id));
+  renderPermits(); toast('تم الحذف');
+}
+
 /* ---------- Settings ---------- */
 function renderSettings(){
   const s=store.get('safety_settings',{});
@@ -574,6 +838,15 @@ document.addEventListener('click', e=>{
   if(t.closest('#printPlan')){ document.body.classList.add('print-plan'); window.print(); setTimeout(()=>document.body.classList.remove('print-plan'),800); return; }
   if(t.closest('#editPlanToggle')){ const p=$('#planPaper'); if(p){ p.focus(); toast('يمكنك تعديل النص مباشرة'); } return; }
   if(t.closest('#newPlan')){ $('#emgOutput').hidden=true; $('#emgOutput').innerHTML=''; $('#emgOutput').dataset.generated='0'; $('#emgForm').style.display=''; const s=emgFormData(); delete s.planHtml; store.set('safety_emg_form',s); renderEmergency(); return; }
+  const pt=t.closest('[data-permit-tab]'); if(pt){ permitTab=pt.dataset.permitTab; renderPermits(); return; }
+  const ptype=t.closest('[data-permit-type]'); if(ptype){ openPermitForm(ptype.dataset.permitType); return; }
+  const op=t.closest('[data-open-permit]'); if(op){ const rec=store.get('safety_permits',[]).find(x=>x.id===op.dataset.openPermit); if(rec) openPermitForm(rec.typeId,rec.id); return; }
+  const dp=t.closest('[data-del-permit]'); if(dp){ deleteSavedPermit(dp.dataset.delPermit); return; }
+  if(t.closest('#backFromPermit')){ currentPermit=null; $('#permitTabs').style.display=''; renderPermits(); return; }
+  if(t.closest('#savePermitBtn')){ savePermit(); return; }
+  if(t.closest('#printPermitBtn')){ printPermitForm(); return; }
+  if(t.closest('#exportPermitBtn')){ exportPermitWord(); return; }
+  if(t.closest('#newPermitBtn')){ if(!currentPermit) return; const tid=currentPermit.typeId; store.del(permitDraftKey(tid)); currentPermit=null; openPermitForm(tid); return; }
   if(t.closest('#addRiskBtn')){ riskForm(); return; }
   if(t.closest('#printRisks')){ document.body.classList.add('print-risk'); window.print(); setTimeout(()=>document.body.classList.remove('print-risk'),800); return; }
   if(t.closest('#exportRisks')){ exportRisksCSV(); return; }
@@ -596,6 +869,7 @@ document.addEventListener('change', e=>{
     return;
   }
   if(t.matches('#incHours')){ store.set('safety_hours',Number(t.value)||0); renderIncidents(); return; }
+  if(t.closest('#permitFormArea')){ autoSavePermit(); return; }
 });
 document.addEventListener('input', e=>{
   const t=e.target;
@@ -604,6 +878,7 @@ document.addEventListener('input', e=>{
     const i=Number(t.dataset.note); const st=checkState(openChecklistId); st.notes[i]=t.value; saveCheckState(openChecklistId,st); return;
   }
   if(t.matches('#planPaper')||t.closest('#planPaper')){ savePlanHtml(); return; }
+  if(t.closest('#permitFormArea')){ autoSavePermit(); return; }
   if(t.matches('[data-emg]')||t.matches('[data-emgsc]')){
     const cur=collectEmg(); store.set('safety_emg_form',cur); return;
   }

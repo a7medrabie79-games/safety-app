@@ -220,10 +220,10 @@ tr:last-child td{border-bottom:0}
 .toast{position:fixed;bottom:92px;left:50%;transform:translateX(-50%);background:#102331;color:#fff;padding:9px 16px;border-radius:99px;font-size:12.5px;z-index:99;box-shadow:0 4px 18px rgba(0,0,0,.25);max-width:90vw;text-align:center}
 
 /* Bottom nav */
-.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:40;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,1fr);padding-bottom:env(safe-area-inset-bottom)}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:40;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(7,1fr);padding-bottom:env(safe-area-inset-bottom)}
 .bottom-nav button{background:none;border:0;padding:6px 2px 5px;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--muted);font-size:10px}
-.bottom-nav button span{font-size:19px;line-height:1.2}
-.bottom-nav button b{font-weight:600;font-size:10px}
+.bottom-nav button span{font-size:18px;line-height:1.2}
+.bottom-nav button b{font-weight:600;font-size:9px}
 .bottom-nav button.active{color:var(--brand);font-weight:800}
 .bottom-nav button.active b{font-weight:800}
 
@@ -243,6 +243,7 @@ tr:last-child td{border-bottom:0}
 }
 
 /* Print */
+@media screen{#permitPaper h1{display:none}}
 @media print{
   body{background:#fff;font-size:12px}
   .app-bar,.bottom-nav,.drawer,.scrim,.toolbar,.checklist-actions,.plan-actions,.search-wrap,.chips,.view-head,.no-print,#installBtn{display:none!important}
@@ -257,16 +258,16 @@ tr:last-child td{border-bottom:0}
   table{min-width:0;font-size:10.5px}
   .print-only{display:block!important}
   body.print-plan #main > .view{display:none!important}
-  body.print-plan #view-emergency{display:block!important}
+  body.print-plan #main > #view-emergency{display:block!important}
   body.print-plan #emgForm{display:none!important}
   body.print-plan #emgOutput{display:block!important}
   body.print-check #main > .view{display:none!important}
-  body.print-check #view-checklists{display:block!important}
+  body.print-check #main > #view-checklists{display:block!important}
   body.print-check #checklistCards{display:none!important}
   body.print-risk #main > .view{display:none!important}
-  body.print-risk #view-risks{display:block!important}
+  body.print-risk #main > #view-risks{display:block!important}
   body.print-inc #main > .view{display:none!important}
-  body.print-inc #view-incidents{display:block!important}
+  body.print-inc #main > #view-incidents{display:block!important}
 }
 .print-only{display:none}
 
@@ -277,3 +278,51 @@ tr:last-child td{border-bottom:0}
 .search-ico{display:inline-flex;width:19px;height:19px;color:var(--muted);flex:0 0 auto}
 .drawer-nav button{display:flex;align-items:center;gap:9px}
 .drawer-nav .d-ico{display:inline-flex;width:20px;height:20px;color:var(--brand)}
+
+/* Permits */
+.permit-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.permit-card{display:flex;gap:10px;align-items:flex-start;text-align:right;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:var(--shadow);color:var(--ink)}
+.permit-card .pc-ico{display:inline-flex;width:30px;height:30px;color:var(--brand);flex:0 0 auto}
+.permit-card h3{font-size:14.5px;color:var(--brand)}
+.permit-card p{font-size:11.5px;color:var(--muted);margin-top:2px}
+.permit-card .pc-meta{font-size:10.5px;color:var(--brand2);font-weight:700;margin-top:4px}
+.permit-form-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.permit-form-head h2{font-size:19px;color:var(--brand)}
+.permit-paper{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow);font-size:12.5px;line-height:1.7}
+.permit-paper h1{font-size:19px;text-align:center;color:var(--brand);margin-bottom:2px}
+.permit-paper .pp-sub{text-align:center;color:var(--muted);font-size:11px;margin-bottom:10px}
+.permit-paper h2{font-size:14px;color:var(--brand);margin:14px 0 5px;border-bottom:2px solid var(--brand-soft);padding-bottom:3px}
+.permit-paper table{width:100%;min-width:0;border-collapse:collapse;margin:5px 0;font-size:11.5px}
+.permit-paper th,.permit-paper td{border:1px solid #b9c8ce;padding:5px 6px;text-align:right;vertical-align:top}
+.permit-paper th{background:#eef5f6;color:var(--brand);font-size:11px}
+.permit-paper .pp-field{display:flex;flex-direction:column;gap:2px;font-size:11px;font-weight:700;color:#314757}
+.permit-paper .pp-field input,.permit-paper .pp-field select,.permit-paper .pp-field textarea{border:1px solid #c7d4d9;border-radius:7px;padding:5px 7px;background:#fbfdfe;font-weight:400;font-size:12px;width:100%;min-width:0;box-sizing:border-box}
+.permit-paper textarea{resize:none}
+.permit-paper .pp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.permit-paper .pp-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.permit-paper .pp-checks{display:flex;flex-direction:column;gap:4px}
+.permit-paper .pp-check{display:flex;gap:6px;align-items:flex-start;font-size:11.5px;background:#fbfdfe;border:1px solid #e2eaee;border-radius:7px;padding:5px 7px}
+.permit-paper .pp-check input{width:16px;height:16px;margin-top:1px;accent-color:var(--brand2)}
+.permit-paper .pp-note{font-size:10.5px;color:#666;margin-top:8px}
+.permit-paper .pp-sign{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.permit-paper .pp-sign div{border:1px solid #b9c8ce;border-radius:8px;min-height:64px;padding:6px;font-size:10.5px;color:#445}
+.permit-paper .pp-sign b{display:block;font-size:11px;color:var(--brand);margin-bottom:14px}
+.permit-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.permit-actions .btn{justify-content:center}
+.permit-save-note{font-size:11px;color:var(--muted);margin-top:4px}
+.saved-permit{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:7px}
+.saved-permit .sp-main{flex:1;text-align:right}
+.saved-permit b{font-size:13px;color:var(--brand)}
+.saved-permit small{display:block;font-size:10.5px;color:var(--muted)}
+@media print{
+  body.print-permit #main > .view{display:none!important}
+  body.print-permit #main > #view-permits{display:block!important}
+body.print-permit #permitTabs,body.print-permit #permitCards,body.print-permit #permitSaved,body.print-permit .permit-actions,body.print-permit .permit-form-head,body.print-permit #permitSaveNote{display:none!important}
+  body.print-permit #permitFormArea{display:block!important}
+  body.print-permit .permit-paper{border:0;box-shadow:none;padding:0;font-size:10.5pt}
+  body.print-permit .permit-paper input,body.print-permit .permit-paper select,body.print-permit .permit-paper textarea{border:0;background:transparent;padding:0}
+  body.print-permit .permit-paper .pp-check{border:0;background:transparent;padding:1px 0}
+  body.print-permit .permit-paper h2{break-after:avoid}
+  body.print-permit .permit-paper table{break-inside:auto}
+  body.print-permit .permit-paper tr{break-inside:avoid}
+}
