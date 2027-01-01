@@ -14,6 +14,7 @@ const norm = s => String(s||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[�
 const todayISO = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
 const fmtDate = s => { if(!s) return ''; const [y,m,d]=s.split('-'); return d+'/'+m+'/'+y; };
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function arCount(n,sing,plur){ n=Number(n)||0; return n+' '+((n>=3&&n<=10)?plur:sing); }
 
 const ICONS={
  home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/>',
@@ -84,19 +85,20 @@ function renderHome(){
 /* ---------- Library ---------- */
 let lawFilter='all', lawQuery='';
 function renderLibrary(){
-  const filters=[['all','الكل'],...DATA.laws.map(l=>[l.id,l.short])];
+  const CHIP={labor2025:'قانون العمل 2025',dec249:'قرار 249',dec250:'قرار 250',insurance148:'التأمينات 148',env1994:'البيئة 4'};
+  const filters=[['all','الكل'],...DATA.laws.map(l=>[l.id,CHIP[l.id]||l.short])];
   $('#lawFilters').innerHTML = filters.map(([id,label])=>`<button class="chip ${lawFilter===id?'active':''}" data-lawfilter="${id}">${esc(label)}</button>`).join('');
   const tokens = norm(lawQuery).replace(/ماده/g,' ').split(/\s+/).filter(Boolean);
   let list = DATA.articles.filter(a=>{
     if(lawFilter!=='all' && a.law!==lawFilter) return false;
     if(!tokens.length) return true;
-    const hay = norm(a.label+' '+a.text+' '+(a.tags||[]).join(' ')+' '+lawById(a.law).short+' '+a.n);
+    const hay = norm(a.label+' '+(a.topic||'')+' '+a.text+' '+(a.tags||[]).join(' ')+' '+lawById(a.law).short+' '+a.n);
     return tokens.every(t=>hay.includes(t));
   });
   // sort: exact article number first
   const qnum = parseInt(norm(lawQuery).replace(/[^0-9]/g,''),10);
   if(!isNaN(qnum) && tokens.length){ list.sort((a,b)=>(a.n===qnum?0:1)-(b.n===qnum?0:1)); }
-  $('#lawCount').textContent = list.length ? `${list.length} مادة` : '';
+  $('#lawCount').textContent = list.length ? arCount(list.length,'مادة','مواد') : '';
   $('#lawEmpty').hidden = list.length>0;
   $('#lawResults').innerHTML = list.map(a=>{
     const law=lawById(a.law);
@@ -105,6 +107,7 @@ function renderLibrary(){
         <div class="article-meta"><span class="badge">${esc(law.short)}</span><span class="article-num">${esc(a.label)}</span>${VERIFIED[a.law]?'<span class="badge" style="background:#e6f6ec;color:#15803d">مُتحقق</span>':'<span class="badge orange">منقول — غير متحقق</span>'}</div>
         <button class="article-toggle" data-toggle="${a.id}">عرض</button>
       </div>
+      ${a.topic?`<div style="font-size:12.5px;font-weight:700;color:#0f766e;margin-top:4px">${esc(a.topic)}</div>`:''}
       <div class="article-text">${esc(a.text)}</div>
       <div class="article-full" hidden></div>
       <div class="article-foot" hidden>
@@ -117,7 +120,7 @@ function renderLibrary(){
 function openArticle(id){
   const a=articleById(id); if(!a) return;
   const law=lawById(a.law);
-  $('#modalTitle').textContent = law.short+' — '+a.label;
+  $('#modalTitle').textContent = law.short+' — '+a.label+(a.topic?' — '+a.topic:'');
   const vnote = VERIFIED[a.law]
     ? '<div style="background:#e6f6ec;border:1px solid #b9e2c5;border-radius:10px;padding:8px 10px;font-size:12px;color:#14532d;margin-bottom:10px">حالة التحقق: تمت مطابقة النص مع نسخة الجريدة الرسمية المنشورة.</div>'
     : '<div style="background:#fff4dc;border:1px solid #f6dfb0;border-radius:10px;padding:8px 10px;font-size:12px;color:#5a3c05;margin-bottom:10px">⚠ حالة التحقق: هذه المادة منقولة من مصدر ثانوي ولم تتم مطابقتها على الجريدة الرسمية. راجع النص الرسمي قبل الاعتماد.</div>';
@@ -179,6 +182,7 @@ function openChecklist(id){
     </div>
     <div style="background:#fff4dc;border:1px solid #f6dfb0;border-radius:12px;padding:8px 10px;font-size:11.5px;color:#5a3c05;margin-bottom:8px">
       <b>حالة التحقق:</b> البنود مستندة إلى قرار وزير العمل 250/2026 وقانون العمل 14/2025. مواد القرار 250 منقولة من مصدر ثانوي ولم تتم مطابقتها على الجريدة الرسمية؛ اضغط على أي مرجع لمراجعة نص المادة وحالة التحقق.
+      ${cl.id==='scaffold'?'<br><b>المراجع:</b> بنود السقالات (1–15) من المادة 24 لأنها تجمع اشتراطات السقالات كاملة، والبند 16 من المادة 60 (تصاريح العمل)، والبند 17 من المادة 58 (مهمات الوقاية).':''}
     </div>
     <div class="checklist-actions no-print">
       <button class="btn btn-primary" id="printChecklist">${svg('print',16)} طباعة القائمة</button>
