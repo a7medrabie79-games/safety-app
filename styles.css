@@ -350,7 +350,8 @@ body.print-permit #permitTabs,body.print-permit #permitCards,body.print-permit #
 @media print{
   body.print-training #main > .view{display:none!important}
   body.print-training #main > #view-training{display:block!important}
-  body.print-training .toolbar,body.print-training .no-print{display:none!important}
+  body.print-training .toolbar,body.print-training .no-print,body.print-training .del-btn{display:none!important}
+  body.print-training #view-training .view-head{display:block!important}
 }
 
 #trnTableWrap table{min-width:0}
