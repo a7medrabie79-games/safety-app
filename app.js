@@ -58,6 +58,14 @@ function csvCell(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }
 function downloadCSV(name, rows){ const csv='\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n'); download(name,csv,'text/csv;charset=utf-8'); }
 
 /* ---------- Navigation ---------- */
+const SECTORS=['مواقع','مصانع','فنادق'];
+function getSector(){ const v=store.get('safety_sector','مواقع'); return SECTORS.includes(v)?v:'مواقع'; }
+function setSector(v){ if(!SECTORS.includes(v)) return; store.set('safety_sector',v); renderSectorPick(); if(currentView==='audits') renderAudits(); if(currentView==='exams') renderExams(); if(currentView==='home') renderHome(); toast('القطاع: '+v); }
+function renderSectorPick(){
+  const el=$('#sectorPick'); if(!el) return;
+  el.innerHTML=`<div class="sector-label">القطاع</div><div class="sector-btns">${SECTORS.map(x=>`<button class="chip ${getSector()===x?'active':''}" data-sector="${x}">${x}</button>`).join('')}</div>`;
+  const sub=document.querySelector('.brand-sub'); if(sub) sub.textContent='منصة الممارس • '+getSector();
+}
 const views = ['home','library','standards','checklists','permits','talks','training','ppe','field','audits','exams','assets','chems','fire','jsa','emergency','risks','incidents','settings'];
 let currentView='home';
 function go(view){
@@ -86,6 +94,7 @@ function go(view){
   if(view==='incidents') renderIncidents();
   if(view==='settings') renderSettings();
   if(view==='home') renderHome();
+  renderSectorPick();
 }
 function openDrawer(){ $('#drawer').classList.add('open'); $('#scrim').classList.add('show'); $('#drawer').setAttribute('aria-hidden','false'); }
 function closeDrawer(){ $('#drawer').classList.remove('open'); $('#scrim').classList.remove('show'); $('#drawer').setAttribute('aria-hidden','true'); }
@@ -890,6 +899,7 @@ function exportTalkWord(){
 function deleteTalk(id){ if(!confirm('حذف هذا المحضر؟')) return; store.set('safety_talks',store.get('safety_talks',[]).filter(x=>x.id!==id)); renderTalks(); toast('تم الحذف'); }
 document.addEventListener('click', e=>{
   const t=e.target;
+  const sp=t.closest('[data-sector]'); if(sp){ setSector(sp.dataset.sector); return; }
   const tab=t.closest('[data-talk-tab]'); if(tab){ talkTab=tab.dataset.talkTab; renderTalks(); return; }
   const op=t.closest('[data-talk-open]'); if(op){ openTalkForm(op.dataset.talkOpen); return; }
   if(t.closest('#backFromTalk')){ openTalk=null; $('#talkTabs').style.display=''; renderTalks(); return; }
@@ -1051,7 +1061,7 @@ function obsForm(){
   $('#saveObs').onclick=()=>{
     const desc=$('#oDesc').value.trim(); if(!desc){ toast('اكتب وصف الملاحظة'); return; }
     const obs=store.get('safety_obs',[]);
-    const id=uid(); const rec={id,date:$('#oDate').value,type:$('#oType').value,desc,loc:$('#oLoc').value.trim(),reporter:$('#oRep').value.trim()};
+    const id=uid(); const rec={id,sector:getSector(),date:$('#oDate').value,type:$('#oType').value,desc,loc:$('#oLoc').value.trim(),reporter:$('#oRep').value.trim()};
     if($('#oMakeAct').checked){
       const acts=store.get('safety_actions',[]); const aid=uid();
       acts.push({id:aid,title:desc.slice(0,90),source:'ملاحظة ميدانية',owner:$('#oOwner').value.trim(),due:$('#oDue').value,status:'open',notes:''});
@@ -1106,9 +1116,19 @@ const AUDIT_TEMPLATES={
  'أعمال ساخنة':[['تصريح عمل ساخن معتمد',4],['إزالة أو تغطية المواد القابلة للاشتعال',4],['مراقب حريق ومطفأة',4],['فحص الموقع ٦٠ دقيقة بعد العمل',3],['أسطوانات وخراطيم سليمة',2]],
  'أماكن مغلقة':[['تصريح دخول وقياس غازات',4],['تهوية مستمرة',3],['مراقب على الفتحة واتصال',3],['حزام إنقاذ وثلاثية سحب',3],['خطة إنقاذ',3],['الأكسجين ١٩.٥–٢٣.٥٪',2]],
  'إطفاء':[['طفايات صالحة وفي مكانها',4],['تاريخ الفحص والضغط',3],['إنذار ولوحة تحكم تعمل',3],['مخارج الإخلاء مفتوحة',4],['نقطة تجمع واضحة',2],['تجربة إخلاء موثقة',2]],
- 'نظافة الموقع':[['ممرات خالية',3],['كابلات مرفوعة أو مغطاة',2],['مخلفات في مكان مخصص',2],['تسريبات منظفة',2],['إضاءة كافية',2]]
+ 'نظافة الموقع':[['ممرات خالية',3],['كابلات مرفوعة أو مغطاة',2],['مخلفات في مكان مخصص',2],['تسريبات منظفة',2],['إضاءة كافية',2]],
+ 'مطبخ ومطاعم':[['أسطح وأدوات نظيفة ومعقمة',4],['فصل اللحوم النيئة عن المطبوخة',4],['تبريد أقل من ٥ درجات',4],['مطفأة حريق مطبخ (K) موجودة',4],['شفاط وتنظيف الشحوم',3],['مهمات وقاية وأحذية مانعة للانزلاق',3]],
+ 'مسبح وسلامة مائية':[['منقذ حاضر ومؤهل',4],['عمق المياه معلن',3],['حواجز وبوابات أطفال',3],['كيميائية المياه مضبوطة ومسجلة',4],['أرضيات غير زلقة ومصارف',2],['إسعاف وإنقاذ متاح',3]],
+ 'حراسة الآلات':[['حواجز وأغطية مثبتة',4],['مفاتيح توقف طوارئ تعمل',4],['LOTO مطبق',4],['ممنوع الملابس الفضفاضة',2],['صيانة دورية موثقة',2],['تدريب المشغل موثق',3]],
+ 'مناولة مواد':[['رافعات شوكية بفحص ساري',4],['مسارات منفصلة للمشاة',3],['أحمال مثبتة ولا تتجاوز القدرة',4],['إشارات صوتية وإضاءة',2],['تخزين آمن على أرفف',3]]
 };
-const AUDIT_TYPES=Object.keys(AUDIT_TEMPLATES);
+const AUDIT_SECTORS={
+ 'عام':['مواقع','مصانع','فنادق'],'حفر':['مواقع'],'مرتفعات':['مواقع','مصانع'],'رفع':['مواقع','مصانع'],
+ 'كهرباء':['مواقع','مصانع','فنادق'],'أعمال ساخنة':['مواقع','مصانع'],'أماكن مغلقة':['مواقع','مصانع'],
+ 'إطفاء':['مواقع','مصانع','فنادق'],'نظافة الموقع':['مواقع','مصانع','فنادق'],
+ 'مطبخ ومطاعم':['فنادق'],'مسبح وسلامة مائية':['فنادق'],'حراسة الآلات':['مصانع'],'مناولة مواد':['مصانع','مواقع']
+};
+function auditTypesForSector(){ const sec=getSector(); return Object.keys(AUDIT_TEMPLATES).filter(t=>(AUDIT_SECTORS[t]||['مواقع','مصانع','فنادق']).includes(sec)); }
 function auditItems(a){ return (AUDIT_TEMPLATES[a.type]||AUDIT_TEMPLATES['عام']).map(x=>x[0]); }
 function auditWeights(a){ return (AUDIT_TEMPLATES[a.type]||AUDIT_TEMPLATES['عام']).map(x=>x[1]); }
 function auditScore(a){
@@ -1128,7 +1148,7 @@ function renderAudits(){
 }
 function auditForm(){
   $('#modalTitle').textContent='تدقيق جديد';
-  $('#modalBody').innerHTML=`<div class="field"><span>نوع التفتيش</span><select id="auType">${AUDIT_TYPES.map(t=>`<option>${t}</option>`).join('')}</select></div>
+  $('#modalBody').innerHTML=`<div class="field"><span>نوع التفتيش</span><select id="auType">${auditTypesForSector().map(t=>`<option>${t}</option>`).join('')}</select></div>
     <div class="field"><span>عنوان التفتيش</span><input id="auTitle" placeholder="مثال: تفتيش أسبوعي — قطاع B"></div>
     <div class="field-row"><label class="field"><span>التاريخ</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="auDate" value="${fmtDate(todayISO())}"></label><label class="field"><span>الموقع / القطاع</span><input id="auArea"></label></div>
     <div class="field"><span>المدقق</span><input id="auAuditor"></div>
@@ -1137,7 +1157,7 @@ function auditForm(){
   $('#saveAudit').onclick=()=>{
     const title=$('#auTitle').value.trim(); if(!title){ toast('اكتب عنوان التدقيق'); return; }
     const list=store.get('safety_audits',[]);
-    const rec={id:uid(),type:$('#auType').value,title,date:$('#auDate').value,area:$('#auArea').value.trim(),auditor:$('#auAuditor').value.trim(),results:auditItems({type:$('#auType').value}).map(()=>'')};
+    const rec={id:uid(),sector:getSector(),type:$('#auType').value,title,date:$('#auDate').value,area:$('#auArea').value.trim(),auditor:$('#auAuditor').value.trim(),results:auditItems({type:$('#auType').value}).map(()=>'')};
     list.push(rec); store.set('safety_audits',list); closeModal(); openAudit(rec.id);
   };
   $('#cancelAudit').onclick=closeModal;
@@ -1321,6 +1341,8 @@ const EXAM_BANK={
  ['الإنذار الخلفي؟',['لازم يشتغل','اختياري','ممنوع'],0,'تنبيه.'],
  ['الوقود والتزود؟',['إجراءات سلامة','بدون إطفاء','بلا قيود'],0,'خطر حريق.']]
 };
+const EXAM_SECTORS={'مهمات الوقاية الشخصية':['مواقع','مصانع','فنادق'],'العمل على المرتفعات':['مواقع','مصانع'],'سلامة الكهرباء':['مواقع','مصانع','فنادق'],'المناولة اليدوية':['مواقع','مصانع','فنادق'],'ترتيب ونظافة الموقع':['مواقع','مصانع','فنادق'],'الأعمال الساخنة':['مواقع','مصانع'],'الأماكن المغلقة':['مواقع','مصانع'],'الحفر والخنادق':['مواقع'],'الرفع والمناولة':['مواقع','مصانع'],'المواد الكيميائية':['مصانع','فنادق','مواقع'],'الحريق والإخلاء':['مواقع','مصانع','فنادق'],'المعدات المتحركة':['مواقع','مصانع']};
+function examTopicsForSector(){ const sec=getSector(); return Object.keys(EXAM_BANK).filter(t=>(EXAM_SECTORS[t]||['مواقع','مصانع','فنادق']).includes(sec)); }
 const EXAM_TOPICS=Object.keys(EXAM_BANK);
 window.EXAM_BANK=EXAM_BANK;
 let examState=null, examTimer=null;
@@ -1331,7 +1353,7 @@ function renderExams(){
   const recs=store.get('safety_exams',[]);
   const pass=recs.filter(r=>r.pass).length;
   $('#examStats').innerHTML=`<div class="kpi"><b>${recs.length}</b><span>امتحان</span></div><div class="kpi"><b>${recs.length?Math.round(pass*100/recs.length):0}%</b><span>نسبة النجاح</span></div><div class="kpi"><b>${EXAM_TOPICS.length}</b><span>موضوع</span></div>`;
-  $('#examTopics').innerHTML=EXAM_TOPICS.map(t=>`<button class="permit-card" data-exam-topic="${esc(t)}"><span class="pc-ico">${svg('check',30)}</span><span><h3>${esc(t)}</h3><p>١٠ أسئلة من ${EXAM_BANK[t].length} — نجاح من ٧٠٪</p><span class="pc-meta">١٠ أسئلة • ١٥ دقيقة • نجاح ٧٠٪</span></span></button>`).join('');
+  $('#examTopics').innerHTML=examTopicsForSector().map(t=>`<button class="permit-card" data-exam-topic="${esc(t)}"><span class="pc-ico">${svg('check',30)}</span><span><h3>${esc(t)}</h3><p>١٠ أسئلة من ${EXAM_BANK[t].length} — نجاح من ٧٠٪</p><span class="pc-meta">١٠ أسئلة • ١٥ دقيقة • نجاح ٧٠٪</span></span></button>`).join('');
   $('#examHistory').innerHTML=recs.length?`<div class="section-title">نتائج سابقة</div><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>الموضوع</th><th>الدرجة</th><th></th></tr></thead><tbody>${[...recs].sort((a,b)=>String(b.at).localeCompare(String(a.at))).map(r=>`<tr><td>${esc(r.name)}<br><small class="muted">${esc(fmtDate(r.date))}</small></td><td>${esc(r.topic)}</td><td><span class="trn-badge ${r.pass?'ok':'exp'}">${r.score}% ${r.pass?'ناجح':'راسب'}</span></td><td><button class="btn btn-light" data-exam-cert="${r.id}">شهادة</button></td></tr>`).join('')}</tbody></table></div>`:'';
 }
 function startExam(topic){
