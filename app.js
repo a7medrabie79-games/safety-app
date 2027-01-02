@@ -50,7 +50,7 @@ function csvCell(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }
 function downloadCSV(name, rows){ const csv='\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n'); download(name,csv,'text/csv;charset=utf-8'); }
 
 /* ---------- Navigation ---------- */
-const views = ['home','library','standards','checklists','permits','talks','training','ppe','field','audits','exams','assets','chems','emergency','risks','incidents','settings'];
+const views = ['home','library','standards','checklists','permits','talks','training','ppe','field','audits','exams','assets','chems','fire','emergency','risks','incidents','settings'];
 let currentView='home';
 function go(view){
   if(!views.includes(view)) view='home';
@@ -71,6 +71,7 @@ function go(view){
   if(view==='exams') renderExams();
   if(view==='assets') renderAssets();
   if(view==='chems') renderChems();
+  if(view==='fire') renderFire();
   if(view==='emergency') renderEmergency();
   if(view==='risks') renderRisks();
   if(view==='incidents') renderIncidents();
@@ -1486,6 +1487,58 @@ document.addEventListener('click', e=>{
   if(t.closest('#exportChemBtn')){ exportChemsCSV(); return; }
   if(t.closest('#printChemBtn')){ printChems(); return; }
   const d=t.closest('[data-delchem]'); if(d){ if(confirm('حذف المادة؟')){ store.set('safety_chems',store.get('safety_chems',[]).filter(x=>x.id!==d.dataset.delchem)); renderChems(); } return; }
+});
+
+
+/* ---------- فحص معدات الإطفاء والإسعافات ---------- */
+const FIRE_TYPES=['طفاية حريق','إنذار حريق','نقطة إسعافات أولية','دش طوارئ','إضاءة طوارئ','خرطوم حريق'];
+function fireStatus(f){
+  if(f.result==='خارج الخدمة') return {k:'exp',l:'خارج الخدمة'};
+  if(f.result==='يحتاج صيانة') return {k:'soon',l:'يحتاج صيانة'};
+  const dk=dateKey(f.nextDue), today=dateKey(fmtDate(todayISO()));
+  if(dk && dk<today) return {k:'exp',l:'فحص متأخر'};
+  return {k:'ok',l:'سليم'};
+}
+function renderFire(){
+  const list=store.get('safety_fire',[]);
+  const st=list.map(f=>({f,s:fireStatus(f)}));
+  const exp=st.filter(x=>x.s.k==='exp').length, soon=st.filter(x=>x.s.k==='soon').length;
+  $('#fireStats').innerHTML=`<div class="kpi"><b>${list.length}</b><span>نقطة</span></div><div class="kpi"><b>${exp}</b><span>خارج الخدمة/متأخر</span></div><div class="kpi"><b>${soon}</b><span>تحتاج صيانة</span></div>`;
+  $('#fireEmpty').hidden=list.length>0;
+  if(!list.length){ $('#fireTableWrap').innerHTML=''; return; }
+  const sorted=[...st].sort((a,b)=>String(dateKey(a.f.nextDue)||'99999999').localeCompare(String(dateKey(b.f.nextDue)||'99999999')));
+  $('#fireTableWrap').innerHTML=`<table><thead><tr><th>النقطة</th><th>الفحص القادم</th><th></th></tr></thead><tbody>${sorted.map(({f,s})=>`<tr><td>${esc(f.type)}${f.code?' — '+esc(f.code):''}<br><small class="muted">${esc(f.loc||'—')}${f.last?' • آخر فحص '+esc(fmtDate(f.last)):''}</small></td><td>${esc(f.nextDue?fmtDate(f.nextDue):'—')}<br><span class="trn-badge ${s.k}">${esc(s.l)}</span></td><td><button class="del-btn" data-delfire="${f.id}">حذف</button></td></tr>`).join('')}</tbody></table>`;
+}
+function fireForm(){
+  $('#modalTitle').textContent='فحص نقطة إطفاء / إسعاف';
+  $('#modalBody').innerHTML=`<div class="field"><span>النوع</span><select id="fiType">${FIRE_TYPES.map(t=>`<option>${t}</option>`).join('')}</select></div>
+    <div class="field-row"><label class="field"><span>الكود / الرقم</span><input id="fiCode"></label><label class="field"><span>الموقع</span><input id="fiLoc"></label></div>
+    <div class="field-row"><label class="field"><span>تاريخ الفحص</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="fiLast" value="${fmtDate(todayISO())}"></label><label class="field"><span>كل كام يوم</span><input type="number" id="fiInterval" min="1" value="30"></label></div>
+    <div class="field"><span>النتيجة</span><select id="fiResult"><option>سليم</option><option>يحتاج صيانة</option><option>خارج الخدمة</option></select></div>
+    <div class="field"><span>ملاحظات</span><input id="fiNote" placeholder="الضغط، السيل، التاريخ، المحتوى الناقص"></div>
+    <div class="form-actions"><button class="btn btn-primary" id="saveFire">حفظ</button><button class="btn btn-light" id="cancelFire">إلغاء</button></div>`;
+  openModal();
+  $('#saveFire').onclick=()=>{
+    const last=$('#fiLast').value, interval=Number($('#fiInterval').value)||30;
+    const list=store.get('safety_fire',[]);
+    list.push({id:uid(),type:$('#fiType').value,code:$('#fiCode').value.trim(),loc:$('#fiLoc').value.trim(),last,interval,result:$('#fiResult').value,note:$('#fiNote').value.trim(),nextDue:addDays(last,interval)});
+    store.set('safety_fire',list); closeModal(); renderFire(); toast('تم حفظ الفحص');
+  };
+  $('#cancelFire').onclick=closeModal;
+}
+function exportFireCSV(){
+  const list=store.get('safety_fire',[]); if(!list.length){ toast('لا توجد بيانات'); return; }
+  const rows=[['النوع','الكود','الموقع','آخر فحص','كل (يوم)','الفحص القادم','النتيجة','ملاحظات']];
+  list.forEach(f=>rows.push([f.type,f.code,f.loc,f.last,f.interval,f.nextDue,f.result,f.note]));
+  downloadCSV('فحص-الإطفاء-والإسعاف.csv',rows); toast('تم تنزيل CSV');
+}
+function printFire(){ document.body.classList.add('print-fire'); window.print(); setTimeout(()=>document.body.classList.remove('print-fire'),800); }
+document.addEventListener('click', e=>{
+  const t=e.target;
+  if(t.closest('#addFireBtn')){ fireForm(); return; }
+  if(t.closest('#exportFireBtn')){ exportFireCSV(); return; }
+  if(t.closest('#printFireBtn')){ printFire(); return; }
+  const d=t.closest('[data-delfire]'); if(d){ if(confirm('حذف النقطة؟')){ store.set('safety_fire',store.get('safety_fire',[]).filter(x=>x.id!==d.dataset.delfire)); renderFire(); } return; }
 });
 
 /* ---------- Settings ---------- */
