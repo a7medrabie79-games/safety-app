@@ -66,7 +66,7 @@ function renderSectorPick(){
   el.innerHTML=`<div class="sector-label">القطاع</div><div class="sector-btns">${SECTORS.map(x=>`<button class="chip ${getSector()===x?'active':''}" data-sector="${x}">${x}</button>`).join('')}</div>`;
   const sub=document.querySelector('.brand-sub'); if(sub) sub.textContent='منصة الممارس • '+getSector();
 }
-const views = ['home','library','standards','checklists','permits','talks','training','ppe','field','audits','exams','assets','chems','fire','jsa','certs','dash','ctr','emergency','risks','incidents','settings'];
+const views = ['home','library','standards','checklists','permits','talks','training','ppe','field','audits','exams','assets','chems','fire','jsa','certs','dash','ctr','env','moc','emergency','risks','incidents','settings'];
 let currentView='home';
 function go(view){
   if(!views.includes(view)) view='home';
@@ -92,6 +92,8 @@ function go(view){
   if(view==='certs') renderCerts();
   if(view==='dash') renderDash();
   if(view==='ctr') renderContractors();
+  if(view==='env') renderEnv();
+  if(view==='moc') renderMoc();
   if(view==='emergency') renderEmergency();
   if(view==='risks') renderRisks();
   if(view==='incidents') renderIncidents();
@@ -810,6 +812,7 @@ const TALK_TOPICS=[
 let talkTab='topics', openTalk=null;
 let fieldTab='obs';
 let ctrTab='ctr';
+let envTab='waste';
 function talkById(id){ return TALK_TOPICS.find(t=>t.id===id); }
 function talkRefs(ids){ return [...new Set(ids||[])].map(id=>{const a=articleById(id); return a?lawById(a.law).short+' '+a.label:'';}).filter(Boolean).join(' • '); }
 function renderTalks(){
@@ -1857,6 +1860,132 @@ document.addEventListener('click', e=>{
   if(t.closest('#printCtrBtn')){ printCtr(); return; }
   const dc=t.closest('[data-delctr]'); if(dc){ if(confirm('حذف المقاول؟')){ store.set('safety_contractors',store.get('safety_contractors',[]).filter(x=>x.id!==dc.dataset.delctr)); renderContractors(); } return; }
   const dw=t.closest('[data-delwk]'); if(dw){ if(confirm('حذف العامل؟')){ store.set('safety_workers',store.get('safety_workers',[]).filter(x=>x.id!==dw.dataset.delwk)); renderContractors(); } return; }
+});
+
+
+/* ---------- البيئة والمخلفات ---------- */
+const WASTE_TYPES=['عامة','خطرة','طبية','إلكترونية','قابلة للتدوير','كيميائية'];
+const ASPECTS=[['انبعاث غبار','تلوث هواء'],['تسريب زيت','تلوث تربة ومياه'],['ضوضاء','إزعاج وإجهاد'],['مخلفات بناء','إشغال مساحة وتلوث'],['غسيل معدات','تلوث مياه'],['انبعاث عوادم','تلوث هواء']];
+function wasteSig(r){ const s=(Number(r.likelihood)||0)*(Number(r.severity)||0); return s; }
+function permitBadge(){
+  const p=store.get('safety_envpermit',null);
+  if(!p||!p.expiry) return '<div class="kpi"><b>—</b><span>التصريح البيئي غير مسجل</span></div>';
+  const dk=dateKey(p.expiry), today=dateKey(fmtDate(todayISO()));
+  const bad = dk && dk<today;
+  return `<div class="kpi"><b style="font-size:16px">${esc(p.no||'بدون رقم')}</b><span>تصريح بيئي — ${bad?'منتهي':'ساري'} حتى ${esc(fmtDateLong(p.expiry))}</span></div>`;
+}
+function renderEnv(){
+  const wl=store.get('safety_waste',[]), ar=store.get('safety_aspects',[]), mo=store.get('safety_envmon',[]);
+  const haz=wl.filter(w=>w.type==='خطرة'||w.type==='كيميائية').length;
+  const tot=wl.reduce((a,w)=>a+(Number(w.qty)||0),0);
+  const sig=ar.filter(a=>wasteSig(a)>=6).length;
+  const exc=mo.filter(m=>Number(m.limit)>0&&Number(m.value)>Number(m.limit)).length;
+  $('#envStats').innerHTML=`<div class="kpi"><b>${wl.length}</b><span>سجل مخلفات</span></div><div class="kpi"><b>${haz}</b><span>خطرة / كيميائية</span></div><div class="kpi"><b>${tot}</b><span>إجمالي الكمية</span></div><div class="kpi"><b>${sig}</b><span>جانب بيئي جوهري</span></div><div class="kpi"><b>${exc}</b><span>قراءة تجاوزت الحد</span></div>${permitBadge()}`;
+  $('#envTabs').innerHTML=[['waste','سجل المخلفات',wl.length],['asp','الجوانب البيئية',ar.length],['mon','قراءات الرصد',mo.length]].map(([id,l,n])=>`<button class="chip ${envTab===id?'active':''}" data-env-tab="${id}">${l} <small style="opacity:.75">(${n})</small></button>`).join('');
+  if(envTab==='mon'){
+    $('#wasteList').hidden=true; $('#aspList').hidden=true; $('#monList').hidden=false;
+    $('#monList').innerHTML=mo.length?`<div class="table-wrap"><table><thead><tr><th>القراءة</th><th></th></tr></thead><tbody>${[...mo].sort((a,b)=>String(dateKey(b.date)).localeCompare(String(dateKey(a.date)))).map(m=>{const over=Number(m.limit)>0&&Number(m.value)>Number(m.limit);return `<tr><td>${esc(m.kind||'')}<br><small class="muted">${esc(fmtDateLong(m.date))} • القيمة: ${esc(String(m.value||''))} ${esc(m.unit||'')} • الحد: ${esc(String(m.limit||'—'))} ${esc(m.unit||'')}${m.note?'<br>'+esc(m.note):''}</small></td><td><span class="trn-badge ${over?'exp':'ok'}">${over?'تجاوز الحد':'داخل الحد'}</span><br><button class="del-btn" data-delmon="${m.id}">حذف</button></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">مفيش قراءات رصد مسجلة.</div>';
+    return;
+  }
+  $('#monList').hidden=true;
+  if(envTab==='asp'){
+    $('#wasteList').hidden=true; $('#aspList').hidden=false;
+    $('#aspList').innerHTML=ar.length?`<div class="table-wrap"><table><thead><tr><th>الجانب / الأثر</th><th></th></tr></thead><tbody>${[...ar].sort((a,b)=>wasteSig(b)-wasteSig(a)).map(a=>{const sc=wasteSig(a);const k=sc>=6?'exp':(sc>=3?'soon':'ok');return `<tr><td>${esc(a.aspect)}<br><small class="muted">أثر: ${esc(a.impact||'')} • احتمال ${esc(String(a.likelihood||'-'))} × شدة ${esc(String(a.severity||'-'))}${a.controls?'<br>ضوابط: '+esc(a.controls):''}</small></td><td><span class="trn-badge ${k}">${sc>=6?'جوهري':'غير جوهري'} ${sc}</span><br><button class="del-btn" data-delasp="${a.id}">حذف</button></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">مفيش جوانب مسجلة.</div>';
+    return;
+  }
+  $('#aspList').hidden=true; $('#wasteList').hidden=false;
+  $('#wasteList').innerHTML=wl.length?`<div class="table-wrap"><table><thead><tr><th>المخلف</th><th></th></tr></thead><tbody>${[...wl].sort((a,b)=>String(dateKey(b.date)).localeCompare(String(dateKey(a.date)))).map(w=>{const k=(w.type==='خطرة'||w.type==='كيميائية')?'exp':'ok';return `<tr><td>${esc(w.type)} — ${esc(w.area||'')}<br><small class="muted">${esc(fmtDateLong(w.date))} • الكمية: ${esc(String(w.qty||''))} ${esc(w.unit||'')}<br>${esc(w.route||'')}${w.contractor?' • '+esc(w.contractor):''}${w.manifest?' • إذن: '+esc(w.manifest):''}</small></td><td><span class="trn-badge ${k}">${esc(w.type)}</span><br><button class="del-btn" data-delwaste="${w.id}">حذف</button></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">مفيش مخلفات مسجلة.</div>';
+}
+function wasteForm(){
+  $('#modalTitle').textContent='تسجيل مخلفات';
+  $('#modalBody').innerHTML=`<div class="field-row"><label class="field"><span>النوع</span><select id="wType">${WASTE_TYPES.map(t=>`<option>${t}</option>`).join('')}</select></label><label class="field"><span>الموقع / المنطقة</span><input id="wArea"></label></div>
+    <div class="field-row"><label class="field"><span>التاريخ</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="wDate" value="${fmtDate(todayISO())}"></label><label class="field"><span>الكمية</span><input id="wQty" inputmode="decimal"></label></div>
+    <div class="field-row"><label class="field"><span>الوحدة</span><select id="wUnit"><option>كجم</option><option>طن</option><option>م³</option><option>لتر</option><option>عدد</option></select></label><label class="field"><span>مسار التخلص</span><select id="wRoute"><option>مقاول تخلص معتمد</option><option>إعادة تدوير</option><option>مكب مرخص</option><option>محطة معالجة</option><option>مخزن مؤقت</option></select></label></div>
+    <div class="field-row"><label class="field"><span>المقاول / الجهة</span><input id="wCtr"></label><label class="field"><span>رقم الإذن / البيان</span><input id="wMan"></label></div>
+    <div class="form-actions"><button class="btn btn-primary" id="saveWaste">حفظ</button><button class="btn btn-light" id="cancelWaste">إلغاء</button></div>`;
+  openModal();
+  $('#saveWaste').onclick=()=>{ const list=store.get('safety_waste',[]); list.push({id:uid(),type:$('#wType').value,area:$('#wArea').value.trim(),date:$('#wDate').value,qty:$('#wQty').value,unit:$('#wUnit').value,route:$('#wRoute').value,contractor:$('#wCtr').value.trim(),manifest:$('#wMan').value.trim()}); store.set('safety_waste',list); closeModal(); renderEnv(); toast('تم تسجيل المخلف'); };
+  $('#cancelWaste').onclick=closeModal;
+}
+function aspectForm(){
+  $('#modalTitle').textContent='إضافة جانب بيئي';
+  $('#modalBody').innerHTML=`<div class="field"><span>الجانب البيئي</span><input id="aAspect" list="aspList0"><datalist id="aspList0">${ASPECTS.map(a=>`<option>${a[0]}</option>`).join('')}</datalist></div>
+    <div class="field"><span>الأثر</span><input id="aImpact" list="aspList1"><datalist id="aspList1">${ASPECTS.map(a=>`<option>${a[1]}</option>`).join('')}</datalist></div>
+    <div class="field-row"><label class="field"><span>الاحتمال (١-٣)</span><select id="aLik"><option>1</option><option>2</option><option selected>3</option></select></label><label class="field"><span>الشدة (١-٣)</span><select id="aSev"><option>1</option><option>2</option><option selected>3</option></select></label></div>
+    <div class="field"><span>الضوابط</span><input id="aCtrl"></div>
+    <div class="form-actions"><button class="btn btn-primary" id="saveAsp">حفظ</button><button class="btn btn-light" id="cancelAsp">إلغاء</button></div>`;
+  openModal();
+  $('#saveAsp').onclick=()=>{ const aspect=$('#aAspect').value.trim(); if(!aspect){ toast('اكتب الجانب'); return; } const list=store.get('safety_aspects',[]); list.push({id:uid(),aspect,impact:$('#aImpact').value.trim(),likelihood:$('#aLik').value,severity:$('#aSev').value,controls:$('#aCtrl').value.trim()}); store.set('safety_aspects',list); closeModal(); renderEnv(); toast('تم حفظ الجانب'); };
+  $('#cancelAsp').onclick=closeModal;
+}
+function permitForm(){
+  const p=store.get('safety_envpermit',null)||{};
+  $('#modalTitle').textContent='التصريح البيئي';
+  $('#modalBody').innerHTML=`<div class="field"><span>رقم التصريح</span><input id="pNo" value="${esc(p.no||'')}"></div>
+    <div class="field"><span>تاريخ الانتهاء</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="pExp" value="${esc(p.expiry||'')}"></div>
+    <div class="form-actions"><button class="btn btn-primary" id="savePermit">حفظ</button><button class="btn btn-light" id="cancelPermit">إلغاء</button></div>`;
+  openModal();
+  $('#savePermit').onclick=()=>{ store.set('safety_envpermit',{no:$('#pNo').value.trim(),expiry:$('#pExp').value}); closeModal(); renderEnv(); toast('تم حفظ التصريح'); };
+  $('#cancelPermit').onclick=closeModal;
+}
+function monForm(){
+  $('#modalTitle').textContent='قراءة رصد بيئي';
+  $('#modalBody').innerHTML=`<div class="field-row"><label class="field"><span>نوع القراءة</span><select id="mKind"><option>ضوضاء</option><option>غبار / جسيمات</option><option>انبعاث عوادم</option><option>جودة مياه صرف</option><option>مياه شرب</option><option>هواء داخلي</option></select></label><label class="field"><span>التاريخ</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="mDate" value="${fmtDate(todayISO())}"></label></div>
+    <div class="field-row"><label class="field"><span>القيمة</span><input id="mVal" inputmode="decimal"></label><label class="field"><span>الوحدة</span><input id="mUnit" placeholder="dB / mg/m³ / ppm"></label></div>
+    <div class="field-row"><label class="field"><span>الحد المسموح</span><input id="mLimit" inputmode="decimal"></label><label class="field"><span>ملاحظة</span><input id="mNote"></label></div>
+    <div class="form-actions"><button class="btn btn-primary" id="saveMon">حفظ</button><button class="btn btn-light" id="cancelMon">إلغاء</button></div>`;
+  openModal();
+  $('#saveMon').onclick=()=>{ const list=store.get('safety_envmon',[]); list.push({id:uid(),kind:$('#mKind').value,date:$('#mDate').value,value:$('#mVal').value,unit:$('#mUnit').value.trim(),limit:$('#mLimit').value,note:$('#mNote').value.trim()}); store.set('safety_envmon',list); closeModal(); renderEnv(); toast('تم تسجيل القراءة'); };
+  $('#cancelMon').onclick=closeModal;
+}
+function printEnv(){ const a=$('#wasteList'),b=$('#aspList'),c=$('#monList'); a.hidden=false; b.hidden=false; c.hidden=false; document.body.classList.add('print-env'); window.print(); setTimeout(()=>{ document.body.classList.remove('print-env'); renderEnv(); },800); }
+document.addEventListener('click', e=>{
+  const t=e.target;
+  const tb=t.closest('[data-env-tab]'); if(tb){ envTab=tb.dataset.envTab; renderEnv(); return; }
+  if(t.closest('#addWasteBtn')){ wasteForm(); return; }
+  if(t.closest('#addAspBtn')){ aspectForm(); return; }
+  if(t.closest('#printEnvBtn')){ printEnv(); return; }
+  if(t.closest('#permitBtn')){ permitForm(); return; }
+  if(t.closest('#addMonBtn')){ monForm(); return; }
+  const d3=t.closest('[data-delmon]'); if(d3){ if(confirm('حذف القراءة؟')){ store.set('safety_envmon',store.get('safety_envmon',[]).filter(x=>x.id!==d3.dataset.delmon)); renderEnv(); } return; }
+  const d1=t.closest('[data-delwaste]'); if(d1){ if(confirm('حذف السجل؟')){ store.set('safety_waste',store.get('safety_waste',[]).filter(x=>x.id!==d1.dataset.delwaste)); renderEnv(); } return; }
+  const d2=t.closest('[data-delasp]'); if(d2){ if(confirm('حذف الجانب؟')){ store.set('safety_aspects',store.get('safety_aspects',[]).filter(x=>x.id!==d2.dataset.delasp)); renderEnv(); } return; }
+});
+
+
+/* ---------- إدارة التغيير ---------- */
+const MOC_TYPES=['معدات','عملية','مواد','تنظيمي','أفراد'];
+function mocStatus(c){
+  if(c.status==='مغلق') return {k:'ok',l:'مغلق'};
+  if(c.status==='مرفوض') return {k:'exp',l:'مرفوض'};
+  return {k:'soon',l:'مفتوح'};
+}
+function renderMoc(){
+  const list=store.get('safety_moc',[]);
+  const open=list.filter(c=>mocStatus(c).k==='soon').length;
+  const closed=list.filter(c=>mocStatus(c).k==='ok').length;
+  $('#mocStats').innerHTML=`<div class="kpi"><b>${list.length}</b><span>طلب تغيير</span></div><div class="kpi"><b>${open}</b><span>مفتوح</span></div><div class="kpi"><b>${closed}</b><span>مغلق</span></div>`;
+  $('#mocList').innerHTML=list.length?`<div class="table-wrap"><table><thead><tr><th>التغيير</th><th></th></tr></thead><tbody>${[...list].sort((a,b)=>String(dateKey(b.date)).localeCompare(String(dateKey(a.date)))).map(c=>{const s=mocStatus(c);return `<tr><td><b>${esc(c.title)}</b><br><small class="muted">${esc(c.type)} • ${esc(fmtDateLong(c.date))}${c.approver?' • اعتماد: '+esc(c.approver):''}<br>${esc(c.impact||'')}${c.conditions?'<br>شروط: '+esc(c.conditions):''}${c.closedDate?'<br>إغلاق: '+esc(fmtDateLong(c.closedDate)):''}</small></td><td><span class="trn-badge ${s.k}">${esc(s.l)}</span><br><button class="del-btn" data-delmoc="${c.id}">حذف</button></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">مفيش طلبات تغيير.</div>';
+}
+function mocForm(){
+  $('#modalTitle').textContent='طلب تغيير (MOC)';
+  $('#modalBody').innerHTML=`<div class="field"><span>التغيير المطلوب</span><input id="moTitle"></div>
+    <div class="field-row"><label class="field"><span>النوع</span><select id="moType">${MOC_TYPES.map(t=>`<option>${t}</option>`).join('')}</select></label><label class="field"><span>التاريخ</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="moDate" value="${fmtDate(todayISO())}"></label></div>
+    <div class="field"><span>تقييم الأثر (مخاطر / سلامة / بيئة / جودة)</span><input id="moImpact"></div>
+    <div class="field-row"><label class="field"><span>المعتمد</span><input id="moAppr"></label><label class="field"><span>الحالة</span><select id="moStatus"><option>مفتوح</option><option>مغلق</option><option>مرفوض</option></select></label></div>
+    <div class="field"><span>الشروط المرتبطة</span><input id="moCond"></div>
+    <div class="field-row"><label class="field"><span>تاريخ الإغلاق</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="moClose"></label><label class="field"><span>التحقق من الإغلاق</span><input id="moVerify"></label></div>
+    <div class="form-actions"><button class="btn btn-primary" id="saveMoc">حفظ</button><button class="btn btn-light" id="cancelMoc">إلغاء</button></div>`;
+  openModal();
+  $('#saveMoc').onclick=()=>{ const title=$('#moTitle').value.trim(); if(!title){ toast('اكتب التغيير'); return; } const list=store.get('safety_moc',[]); list.push({id:uid(),title,type:$('#moType').value,date:$('#moDate').value,impact:$('#moImpact').value.trim(),approver:$('#moAppr').value.trim(),status:$('#moStatus').value,conditions:$('#moCond').value.trim(),closedDate:$('#moClose').value,verify:$('#moVerify').value.trim()}); store.set('safety_moc',list); closeModal(); renderMoc(); toast('تم حفظ طلب التغيير'); };
+  $('#cancelMoc').onclick=closeModal;
+}
+function printMoc(){ document.body.classList.add('print-moc'); window.print(); setTimeout(()=>{ document.body.classList.remove('print-moc'); renderMoc(); },800); }
+document.addEventListener('click', e=>{
+  const t=e.target;
+  if(t.closest('#addMocBtn')){ mocForm(); return; }
+  if(t.closest('#printMocBtn')){ printMoc(); return; }
+  const d=t.closest('[data-delmoc]'); if(d){ if(confirm('حذف الطلب؟')){ store.set('safety_moc',store.get('safety_moc',[]).filter(x=>x.id!==d.dataset.delmoc)); renderMoc(); } return; }
 });
 
 /* ---------- Settings ---------- */
