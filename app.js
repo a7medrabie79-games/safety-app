@@ -50,7 +50,7 @@ function csvCell(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }
 function downloadCSV(name, rows){ const csv='\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n'); download(name,csv,'text/csv;charset=utf-8'); }
 
 /* ---------- Navigation ---------- */
-const views = ['home','library','standards','checklists','permits','talks','training','ppe','field','audits','exams','emergency','risks','incidents','settings'];
+const views = ['home','library','standards','checklists','permits','talks','training','ppe','field','audits','exams','assets','emergency','risks','incidents','settings'];
 let currentView='home';
 function go(view){
   if(!views.includes(view)) view='home';
@@ -69,6 +69,7 @@ function go(view){
   if(view==='field') renderField();
   if(view==='audits') renderAudits();
   if(view==='exams') renderExams();
+  if(view==='assets') renderAssets();
   if(view==='emergency') renderEmergency();
   if(view==='risks') renderRisks();
   if(view==='incidents') renderIncidents();
@@ -1319,7 +1320,7 @@ function renderExams(){
   const recs=store.get('safety_exams',[]);
   const pass=recs.filter(r=>r.pass).length;
   $('#examStats').innerHTML=`<div class="kpi"><b>${recs.length}</b><span>امتحان</span></div><div class="kpi"><b>${recs.length?Math.round(pass*100/recs.length):0}%</b><span>نسبة النجاح</span></div><div class="kpi"><b>${EXAM_TOPICS.length}</b><span>موضوع</span></div>`;
-  $('#examTopics').innerHTML=EXAM_TOPICS.map(t=>`<button class="permit-card" data-exam-topic="${esc(t)}"><span class="pc-ico">${svg('check',30)}</span><span><h3>${esc(t)}</h3><p>${EXAM_BANK[t].length} سؤال — نجاح من ٧٠٪</p><span class="pc-meta">امتحان قصير • ١٥ دقيقة</span></span></button>`).join('');
+  $('#examTopics').innerHTML=EXAM_TOPICS.map(t=>`<button class="permit-card" data-exam-topic="${esc(t)}"><span class="pc-ico">${svg('check',30)}</span><span><h3>${esc(t)}</h3><p>١٠ أسئلة من ${EXAM_BANK[t].length} — نجاح من ٧٠٪</p><span class="pc-meta">١٠ أسئلة • ١٥ دقيقة • نجاح ٧٠٪</span></span></button>`).join('');
   $('#examHistory').innerHTML=recs.length?`<div class="section-title">نتائج سابقة</div><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>الموضوع</th><th>الدرجة</th><th></th></tr></thead><tbody>${[...recs].sort((a,b)=>String(b.at).localeCompare(String(a.at))).map(r=>`<tr><td>${esc(r.name)}<br><small class="muted">${esc(fmtDate(r.date))}</small></td><td>${esc(r.topic)}</td><td><span class="trn-badge ${r.pass?'ok':'exp'}">${r.score}% ${r.pass?'ناجح':'راسب'}</span></td><td><button class="btn btn-light" data-exam-cert="${r.id}">شهادة</button></td></tr>`).join('')}</tbody></table></div>`:'';
 }
 function startExam(topic){
@@ -1329,7 +1330,7 @@ function startExam(topic){
   if(!all||!all.length) return;
   examState={topic, qs:examShuffle(all).slice(0,10), answers:[], ends:Date.now()+15*60*1000, done:false};
   $('#examListWrap').hidden=true; $('#examFormArea').hidden=false;
-  $('#examFormArea').innerHTML=`<div class="permit-form-head"><div><h2>${esc(topic)}</h2><div class="muted small">١٠ أسئلة — نجاح ٧٠٪ — المؤقت ١٥ دقيقة</div></div><button class="btn btn-light" id="examBack">رجوع</button></div>
+  $('#examFormArea').innerHTML=`<div class="permit-form-head"><div><h2>${esc(topic)}</h2><div class="muted small">١٠ أسئلة • المؤقت ١٥ دقيقة • النجاح ٧٠٪</div></div><button class="btn btn-light" id="examBack">رجوع</button></div>
     <div class="exam-timer" id="examTimer">15:00</div>
     <div class="field"><span>اسم المتقدم</span><input id="examName" placeholder="الاسم كما في الشهادة"></div>
     <div class="permit-paper" id="examPaper">${examState.qs.map((q,qi)=>`<div class="exam-q"><b>${qi+1}. ${esc(q[0])}</b>${q[1].map((o,oi)=>`<label class="exam-opt"><input type="radio" name="q${qi}" value="${oi}" data-eq="${qi}"> ${esc(o)}</label>`).join('')}</div>`).join('')}</div>
@@ -1381,6 +1382,65 @@ document.addEventListener('click', e=>{
   if(t.closest('#examMixedBtn')){ startExam('مختلط'); return; }
   if(t.closest('#examSubmit')){ submitExam(); return; }
   const c=t.closest('[data-exam-cert]'); if(c){ const r=store.get('safety_exams',[]).find(x=>x.id===c.dataset.examCert); if(r) printExamCert(r); return; }
+});
+
+
+/* ---------- سجل الأصول والمعدات ---------- */
+function assetStatus(a){
+  if(!a.nextDue) return {k:'none',l:'بدون جدول'};
+  const dk=dateKey(a.nextDue), today=dateKey(fmtDate(todayISO()));
+  if(dk && dk<today) return {k:'exp',l:'متأخر'};
+  if(dk && dk<=dateKey(fmtDate(new Date(Date.now()+30*86400000).toISOString().slice(0,10)))) return {k:'soon',l:'قريب'};
+  return {k:'ok',l:'سليم'};
+}
+function addDays(dateStr,days){
+  const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(dateStr||'').trim());
+  const d=m?new Date(Number(m[3]),Number(m[2])-1,Number(m[1])):new Date(dateStr);
+  if(isNaN(d)) return '';
+  d.setDate(d.getDate()+Number(days||0));
+  const p=n=>String(n).padStart(2,'0');
+  return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear();
+}
+function renderAssets(){
+  const list=store.get('safety_assets',[]);
+  const st=list.map(a=>({a,s:assetStatus(a)}));
+  const exp=st.filter(x=>x.s.k==='exp').length, soon=st.filter(x=>x.s.k==='soon').length;
+  $('#assetStats').innerHTML=`<div class="kpi"><b>${list.length}</b><span>أصل/معدة</span></div><div class="kpi"><b>${exp}</b><span>فحص متأخر</span></div><div class="kpi"><b>${soon}</b><span>خلال ٣٠ يوم</span></div>`;
+  $('#assetEmpty').hidden=list.length>0;
+  if(!list.length){ $('#assetTableWrap').innerHTML=''; return; }
+  const sorted=[...st].sort((a,b)=>String(dateKey(a.a.nextDue)||'99999999').localeCompare(String(dateKey(b.a.nextDue)||'99999999')));
+  $('#assetTableWrap').innerHTML=`<table><thead><tr><th>الأصل</th><th>الفحص القادم</th><th></th></tr></thead><tbody>${sorted.map(({a,s})=>`<tr><td>${esc(a.name)}<br><small class="muted">${esc(a.type||'—')}${a.code?' • '+esc(a.code):''}${a.loc?' • '+esc(a.loc):''}</small></td><td>${esc(a.nextDue||'—')}<br><span class="trn-badge ${s.k}">${esc(s.l)}</span><br><small class="muted">${a.interval?'كل '+esc(a.interval)+' يوم':''}</small></td><td><button class="del-btn" data-delasset="${a.id}">حذف</button></td></tr>`).join('')}</tbody></table>`;
+}
+function assetForm(){
+  $('#modalTitle').textContent='إضافة أصل / معدة';
+  $('#modalBody').innerHTML=`<div class="field"><span>اسم الأصل</span><input id="asName" placeholder="مثال: رافعة برجية ٥٠ طن"></div>
+    <div class="field-row"><label class="field"><span>النوع</span><input id="asType" placeholder="معدة ثقيلة / سقالة / طفاية"></label><label class="field"><span>الكود</span><input id="asCode"></label></div>
+    <div class="field-row"><label class="field"><span>الموقع</span><input id="asLoc"></label><label class="field"><span>المسؤول</span><input id="asOwner"></label></div>
+    <div class="field-row"><label class="field"><span>آخر فحص</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="asLast" value="${fmtDate(todayISO())}"></label><label class="field"><span>كل كام يوم</span><input type="number" id="asInterval" min="1" value="30"></label></div>
+    <div class="form-actions"><button class="btn btn-primary" id="saveAsset">حفظ</button><button class="btn btn-light" id="cancelAsset">إلغاء</button></div>`;
+  openModal();
+  $('#saveAsset').onclick=()=>{
+    const name=$('#asName').value.trim(); if(!name){ toast('اكتب اسم الأصل'); return; }
+    const last=$('#asLast').value, interval=Number($('#asInterval').value)||30;
+    const list=store.get('safety_assets',[]);
+    list.push({id:uid(),name,type:$('#asType').value.trim(),code:$('#asCode').value.trim(),loc:$('#asLoc').value.trim(),owner:$('#asOwner').value.trim(),last,interval,nextDue:addDays(last,interval)});
+    store.set('safety_assets',list); closeModal(); renderAssets(); toast('تم حفظ الأصل');
+  };
+  $('#cancelAsset').onclick=closeModal;
+}
+function exportAssetsCSV(){
+  const list=store.get('safety_assets',[]); if(!list.length){ toast('لا توجد بيانات'); return; }
+  const rows=[['الأصل','النوع','الكود','الموقع','المسؤول','آخر فحص','كل (يوم)','الفحص القادم','الحالة']];
+  list.forEach(a=>rows.push([a.name,a.type,a.code,a.loc,a.owner,a.last,a.interval,a.nextDue,assetStatus(a).l]));
+  downloadCSV('سجل-الأصول.csv',rows); toast('تم تنزيل CSV');
+}
+function printAssets(){ document.body.classList.add('print-asset'); window.print(); setTimeout(()=>document.body.classList.remove('print-asset'),800); }
+document.addEventListener('click', e=>{
+  const t=e.target;
+  if(t.closest('#addAssetBtn')){ assetForm(); return; }
+  if(t.closest('#exportAssetBtn')){ exportAssetsCSV(); return; }
+  if(t.closest('#printAssetBtn')){ printAssets(); return; }
+  const d=t.closest('[data-delasset]'); if(d){ if(confirm('حذف الأصل؟')){ store.set('safety_assets',store.get('safety_assets',[]).filter(x=>x.id!==d.dataset.delasset)); renderAssets(); } return; }
 });
 
 /* ---------- Settings ---------- */
