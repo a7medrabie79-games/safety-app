@@ -1084,25 +1084,24 @@ document.addEventListener('click', e=>{
 
 
 /* ---------- التدقيقات والتفتيش بدرجة ---------- */
-const AUDIT_ITEMS=[
- 'الممرات والمخارج خالية ومحددة',
- 'معدات الوقاية الشخصية مستخدمة ومناسبة',
- 'السقالات والسلالم سليمة ومثبتة',
- 'الحفر محمية ومسورة ووسائل الخروج متاحة',
- 'الكهرباء: لوحات مغلقة وكابلات سليمة',
- 'معدات الإطفاء موجودة وصالحة',
- 'الإسعافات الأولية متاحة ومكتملة',
- 'المواد الكيميائية مخزنة وموسومة وSDS متاح',
- 'المعدات الثقيلة مفصولة ومفحوصة',
- 'ترتيب ونظافة الموقع (Housekeeping)',
- 'لافتات التحذير والمناطق المحظورة',
- 'تصاريح العمل معتمدة ومعلقة في الموقع'
-];
+const AUDIT_TEMPLATES={
+ 'عام':[['الممرات والمخارج خالية ومحددة',3],['معدات الوقاية الشخصية مستخدمة ومناسبة',3],['ترتيب ونظافة الموقع',2],['لافتات التحذير والمناطق المحظورة',2],['الإسعافات الأولية متاحة ومكتملة',2],['معدات الإطفاء موجودة وصالحة',3],['تصاريح العمل معتمدة ومعلقة',3],['الكهرباء: لوحات مغلقة وكابلات سليمة',3]],
+ 'حفر':[['الحفر مسور أو مغطى بإحكام',4],['سلالم خروج كل ٧.٥ متر',3],['دعامات أو ميل آمن حسب التربة',4],['منع المعدات قريب من الحافة',2],['فحص الخدمات المدفونة قبل الحفر',3],['مراقب فوق الحفرة',2],['تصريف المياه',2]],
+ 'مرتفعات':[['سقالة بقاعدة ثابتة وأرضية كاملة',4],['حواجز علوية ووسطية ولوح قدم',4],['حزام أمان مربوط فوق الكتف',4],['سلالم بزاوية ٧٥ درجة',2],['منع العمل في رياح شديدة',2],['خطة إنقاذ بعد السقوط',2]],
+ 'رفع':[['خطة رفع وحساب حمولة',4],['فحص أحزمة وسلاسل',3],['منع الوقوف تحت الحمل',4],['إشارات موحدة ومشغل واحد',2],['أرض مستوية وأوتاد',2],['حد الرياح',2]],
+ 'كهرباء':[['فصل المصدر وتطبيق LOTO',4],['التحقق بالقياس لا بالافتراض',3],['أدوات معزولة مناسبة للجهد',3],['منع العمل منفرداً على لوحة حية',3],['الأرضي والحماية التفاضلية',2],['كابلات ولوحات سليمة',2]],
+ 'أعمال ساخنة':[['تصريح عمل ساخن معتمد',4],['إزالة أو تغطية المواد القابلة للاشتعال',4],['مراقب حريق ومطفأة',4],['فحص الموقع ٦٠ دقيقة بعد العمل',3],['أسطوانات وخراطيم سليمة',2]],
+ 'أماكن مغلقة':[['تصريح دخول وقياس غازات',4],['تهوية مستمرة',3],['مراقب على الفتحة واتصال',3],['حزام إنقاذ وثلاثية سحب',3],['خطة إنقاذ',3],['الأكسجين ١٩.٥–٢٣.٥٪',2]],
+ 'إطفاء':[['طفايات صالحة وفي مكانها',4],['تاريخ الفحص والضغط',3],['إنذار ولوحة تحكم تعمل',3],['مخارج الإخلاء مفتوحة',4],['نقطة تجمع واضحة',2],['تجربة إخلاء موثقة',2]],
+ 'نظافة الموقع':[['ممرات خالية',3],['كابلات مرفوعة أو مغطاة',2],['مخلفات في مكان مخصص',2],['تسريبات منظفة',2],['إضاءة كافية',2]]
+};
+const AUDIT_TYPES=Object.keys(AUDIT_TEMPLATES);
+function auditItems(a){ return (AUDIT_TEMPLATES[a.type]||AUDIT_TEMPLATES['عام']).map(x=>x[0]); }
+function auditWeights(a){ return (AUDIT_TEMPLATES[a.type]||AUDIT_TEMPLATES['عام']).map(x=>x[1]); }
 function auditScore(a){
-  const app=(a.results||[]).filter(r=>r==='pass').length;
-  const fail=(a.results||[]).filter(r=>r==='fail').length;
-  const tot=app+fail;
-  return {app,fail,tot,score:tot?Math.round(app*100/tot):0};
+  const w=auditWeights(a); let got=0, max=0, fail=0;
+  (a.results||[]).forEach((r,i)=>{ if(r==='pass'||r==='fail'){ max+=w[i]||1; if(r==='pass') got+=w[i]||1; else fail++; } });
+  return {app:null,fail,tot:max,score:max?Math.round(got*100/max):0};
 }
 function renderAudits(){
   const list=store.get('safety_audits',[]);
@@ -1112,11 +1111,12 @@ function renderAudits(){
   $('#audEmpty').hidden=list.length>0;
   if(!list.length){ $('#audTableWrap').innerHTML=''; return; }
   const sorted=[...list].sort((a,b)=>dateKey(b.date).localeCompare(dateKey(a.date)));
-  $('#audTableWrap').innerHTML=`<div class="table-wrap"><table><thead><tr><th>التدقيق</th><th>الدرجة</th><th></th></tr></thead><tbody>${sorted.map(a=>{const s=auditScore(a);return `<tr><td>${esc(a.title)}<br><small class="muted">${esc(fmtDate(a.date))} • ${esc(a.area||'—')} • ${esc(a.auditor||'—')}</small></td><td><b>${s.score}%</b><br><small class="muted">${s.app}/${s.tot}</small></td><td><div style="display:flex;gap:4px"><button class="btn btn-light" data-open-audit="${a.id}">فتح</button><button class="del-btn" data-delaudit="${a.id}">حذف</button></div></td></tr>`;}).join('')}</tbody></table></div>`;
+  $('#audTableWrap').innerHTML=`<div class="table-wrap"><table><thead><tr><th>التدقيق</th><th>الدرجة</th><th></th></tr></thead><tbody>${sorted.map(a=>{const s=auditScore(a);return `<tr><td>${esc(a.title)}<br><small class="muted">${esc(fmtDate(a.date))} • ${esc(a.area||'—')} • ${esc(a.auditor||'—')}</small></td><td><b>${s.score}%</b><br><small class="muted">${s.fail} عدم مطابقة</small></td><td><div style="display:flex;gap:4px"><button class="btn btn-light" data-open-audit="${a.id}">فتح</button><button class="del-btn" data-delaudit="${a.id}">حذف</button></div></td></tr>`;}).join('')}</tbody></table></div>`;
 }
 function auditForm(){
   $('#modalTitle').textContent='تدقيق جديد';
-  $('#modalBody').innerHTML=`<div class="field"><span>عنوان التدقيق</span><input id="auTitle" placeholder="مثال: تفتيش أسبوعي — قطاع B"></div>
+  $('#modalBody').innerHTML=`<div class="field"><span>نوع التفتيش</span><select id="auType">${AUDIT_TYPES.map(t=>`<option>${t}</option>`).join('')}</select></div>
+    <div class="field"><span>عنوان التفتيش</span><input id="auTitle" placeholder="مثال: تفتيش أسبوعي — قطاع B"></div>
     <div class="field-row"><label class="field"><span>التاريخ</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="auDate" value="${fmtDate(todayISO())}"></label><label class="field"><span>الموقع / القطاع</span><input id="auArea"></label></div>
     <div class="field"><span>المدقق</span><input id="auAuditor"></div>
     <div class="form-actions"><button class="btn btn-primary" id="saveAudit">حفظ وبدء البنود</button><button class="btn btn-light" id="cancelAudit">إلغاء</button></div>`;
@@ -1124,7 +1124,7 @@ function auditForm(){
   $('#saveAudit').onclick=()=>{
     const title=$('#auTitle').value.trim(); if(!title){ toast('اكتب عنوان التدقيق'); return; }
     const list=store.get('safety_audits',[]);
-    const rec={id:uid(),title,date:$('#auDate').value,area:$('#auArea').value.trim(),auditor:$('#auAuditor').value.trim(),results:AUDIT_ITEMS.map(()=>'')};
+    const rec={id:uid(),type:$('#auType').value,title,date:$('#auDate').value,area:$('#auArea').value.trim(),auditor:$('#auAuditor').value.trim(),results:auditItems({type:$('#auType').value}).map(()=>'')};
     list.push(rec); store.set('safety_audits',list); closeModal(); openAudit(rec.id);
   };
   $('#cancelAudit').onclick=closeModal;
@@ -1139,26 +1139,29 @@ function openAudit(id){
       <h1>تقرير تدقيق — ${esc(a.title)}</h1>
       <div class="pp-grid"><label class="pp-field">التاريخ<input data-af="date" value="${esc(fmtDate(a.date))}" readonly></label><label class="pp-field">الموقع<input data-af="area" value="${esc(a.area||'')}"></label><label class="pp-field">المدقق<input data-af="auditor" value="${esc(a.auditor||'')}"></label></div>
       <h2>بنود التفتيش</h2>
-      <div class="pp-checks">${AUDIT_ITEMS.map((it,i)=>`<div class="audit-item"><span>${i+1}. ${esc(it)}</span><span class="audit-opts">${[['pass','مطابق'],['fail','غير مطابق'],['na','لا ينطبق']].map(([v,l])=>`<label><input type="radio" name="ai${i}" value="${v}" data-ai="${i}" ${a.results[i]===v?'checked':''}> ${l}</label>`).join('')}</span></div>`).join('')}</div>
+      <div class="pp-checks">${auditItems(a).map((it,i)=>`<div class="audit-item"><span>${i+1}. ${esc(it)}</span><span class="audit-opts">${[['pass','مطابق'],['fail','غير مطابق'],['na','لا ينطبق']].map(([v,l])=>`<label><input type="radio" name="ai${i}" value="${v}" data-ai="${i}" ${a.results[i]===v?'checked':''}> ${l}</label>`).join('')}</span></div>`).join('')}</div>
       <div class="pp-note">الدرجة = عدد البنود المطابقة ÷ (المطابقة + غير المطابقة). «لا ينطبق» لا تُحسب.</div>
     </div>
     <div class="permit-actions"><button class="btn btn-primary" id="saveAuditBtn">حفظ</button><button class="btn btn-light" id="printAuditBtn">طباعة</button><button class="btn btn-light" id="exportAuditBtn">Word</button></div>`;
   $('#backFromAudit').onclick=()=>{ $('#audFormArea').hidden=true; $('#audListWrap').hidden=false; renderAudits(); };
-  const collect=()=>{ const r=[...AUDIT_ITEMS].map(()=>''); $$('#audFormArea [data-ai]').forEach(el=>{ if(el.checked) r[Number(el.dataset.ai)]=el.value; }); return r; };
-  const refresh=()=>{ const sc=auditScore({results:collect()}); $('#audLiveScore').textContent=sc.score+'%'; $('#audLiveFail').textContent=sc.fail; };
+  const collect=()=>{ const r=auditItems(a).map(()=>''); $$('#audFormArea [data-ai]').forEach(el=>{ if(el.checked) r[Number(el.dataset.ai)]=el.value; }); return r; };
+  const refresh=()=>{ const sc=auditScore({type:a.type,results:collect()}); $('#audLiveScore').textContent=sc.score+'%'; $('#audLiveFail').textContent=sc.fail; };
   $$('#audFormArea [data-ai]').forEach(el=>el.addEventListener('change',refresh));
   $('#saveAuditBtn').onclick=()=>{
     const all=store.get('safety_audits',[]); const i=all.findIndex(x=>x.id===id); if(i<0) return;
     all[i]={...all[i],results:collect(),area:$('[data-af="area"]').value.trim(),auditor:$('[data-af="auditor"]').value.trim()};
     store.set('safety_audits',all);
     const fails=collect().map((v,k)=>v==='fail'?k:-1).filter(k=>k>=0);
-    if(fails.length){ const acts=store.get('safety_actions',[]); fails.forEach(k=>acts.push({id:uid(),title:'عدم مطابقة: '+AUDIT_ITEMS[k],source:'تدقيق: '+all[i].title,owner:'',due:'',status:'open'})); store.set('safety_actions',acts); toast('تم الحفظ + '+fails.length+' إجراء تصحيحي'); }
-    else toast('تم حفظ التدقيق');
+    if(fails.length){
+      const acts=store.get('safety_actions',[]);
+      fails.forEach(k=>acts.push({id:uid(),title:'عدم مطابقة: '+auditItems(all[i])[k],source:'تفتيش: '+all[i].title,owner:'',due:'',status:'open'}));
+      store.set('safety_actions',acts); toast('تم الحفظ + '+fails.length+' إجراء — حدد المسؤول من قسم الإجراءات');
+    } else toast('تم حفظ التدقيق');
   };
   $('#printAuditBtn').onclick=()=>{ document.body.classList.add('print-audit'); window.print(); setTimeout(()=>document.body.classList.remove('print-audit'),800); };
   $('#exportAuditBtn').onclick=()=>{
-    const rows=[['البند','النتيجة']]; AUDIT_ITEMS.forEach((it,i)=>rows.push([it,({pass:'مطابق',fail:'غير مطابق',na:'لا ينطبق'})[collect()[i]]||'لم يُقيَّم']));
-    rows.push([],['الدرجة',auditScore({results:collect()}).score+'%']);
+    const rows=[['البند','النتيجة']]; auditItems(all[i]).forEach((it,i)=>rows.push([it,({pass:'مطابق',fail:'غير مطابق',na:'لا ينطبق'})[collect()[i]]||'لم يُقيَّم']));
+    rows.push([],['الدرجة',auditScore({type:a.type,results:collect()}).score+'%']);
     downloadCSV('تدقيق-'+all[i].title.replace(/[\\/:*?"<>|]/g,'-')+'.csv',rows); toast('تم تنزيل CSV');
   };
 }
