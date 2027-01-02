@@ -372,3 +372,11 @@ body.print-permit #permitTabs,body.print-permit #permitCards,body.print-permit #
 .audit-opts{display:flex;gap:12px;flex-wrap:wrap;font-size:10.5px;color:#314757}
 .audit-opts label{display:flex;align-items:center;gap:4px}
 .audit-opts input{width:auto}
+.exam-timer{position:sticky;top:8px;z-index:5;background:#0d5c63;color:#fff;font-weight:700;padding:6px 12px;border-radius:10px;width:max-content;margin:6px auto;font-variant-numeric:tabular-nums}
+.exam-q{padding:10px 0;border-bottom:1px solid #e6eef0;font-size:12.5px}
+.exam-opt{display:flex;gap:8px;align-items:flex-start;padding:4px 0;font-size:12px}
+.exam-opt input{width:auto;margin-top:3px}
+.exam-result{margin:12px 0;padding:12px;border-radius:12px;font-size:14px}
+.exam-result.ok{background:#e3f2e8;color:#1d6b3a}
+.exam-result.fail{background:#fde4e2;color:#a3241b}
+.exam-wrong{margin:8px 0;padding:8px;border:1px solid #f0d6d3;border-radius:10px;font-size:12px}
