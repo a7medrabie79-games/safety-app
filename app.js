@@ -49,7 +49,7 @@ function csvCell(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }
 function downloadCSV(name, rows){ const csv='\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n'); download(name,csv,'text/csv;charset=utf-8'); }
 
 /* ---------- Navigation ---------- */
-const views = ['home','library','standards','checklists','permits','emergency','risks','incidents','settings'];
+const views = ['home','library','standards','checklists','permits','talks','emergency','risks','incidents','settings'];
 let currentView='home';
 function go(view){
   if(!views.includes(view)) view='home';
@@ -62,6 +62,7 @@ function go(view){
   if(view==='standards') renderStandards();
   if(view==='checklists') { if(!openChecklistId) renderChecklistCards(); }
   if(view==='permits') renderPermits();
+  if(view==='talks') renderTalks();
   if(view==='emergency') renderEmergency();
   if(view==='risks') renderRisks();
   if(view==='incidents') renderIncidents();
@@ -760,6 +761,127 @@ function deleteSavedPermit(id){
   store.set('safety_permits',store.get('safety_permits',[]).filter(x=>x.id!==id));
   renderPermits(); toast('تم الحذف');
 }
+
+
+const TALK_TOPICS=[
+ {id:'ppe',title:'مهمات الوقاية الشخصية',why:'أكتر إصابة بتحصل بسبب مهمة ناقصة أو مستعملة غلط، مش بسبب خطر غير معروف.',points:['راجع نوع المهمة المطلوبة لكل شغل في الموقع النهاردة.','اتأكد إن المقاس مناسب وإن العامل عارف يلبسها صح.','افحص المهمة قبل الاستخدام: تشققات، بلل، صلاحية الفلتر.','الخوذة والحزام: رباط الذقن وتاريخ الصلاحية.','ممنوع تعديل المهمة أو خلعها أثناء العمل.','اسأل: مين آخر واحد لاحظ مهمة تالفة؟'],refs:['dec250-58','dec250-57']},
+ {id:'height',title:'العمل على المرتفعات',why:'السقوط من ارتفاع هو السبب الأول للوفيات في الإنشاءات، وأغلبها من أقل من ٣ متر.',points:['حدد منطقة العمل ومنع الدخول تحتها.','السقالة: قاعدة ثابتة، أرضية كاملة، حاجز وسطي وعلوي، ولوح قدم.','الحزام مربوط بنقطة تثبيت فوق مستوى الكتف.','السلالم: زاوية ٧٥ درجة وثلاث نقاط تماس.','ممنوع العمل في رياح شديدة أو مطر.','خطة الإنقاذ بعد السقوط المحتمل — مين هينزل العامل؟'],refs:['dec250-27','dec250-24','dec250-39','dec250-40']},
+ {id:'electrical',title:'سلامة الكهرباء',why:'الصعقة الكهربائية بتحصل في ثانية، وأغلبها من لوحة مفتوحة أو كابل متعرّي.',points:['افصل المصدر وطبّق LOTO قبل أي شغل.','اتأكد من الفصل بالقياس مش بالافتراض.','الأدوات معزولة ومطابقة للجهد.','ممنوع العمل لوحدك على لوحة حية.','الأرضي والحماية التفاضلية شغالين.','التبليغ عن أي كابل أو لوحة تالفة فوراً.'],refs:['dec250-48','dec250-28','dec250-61']},
+ {id:'manual',title:'المناولة اليدوية والوضعيات',why:'إصابات الظهر بتبعد العامل أسابيع، وأسبابها رفع غلط متكرر مش حادثة واحدة.',points:['قرّب الحمل من الجسم واثني الركبتين.','ممنوع اللف بالجسم أثناء الرفع — لف بالقدم.','قسّم الحمل أو استخدم عربة/ونش.','حدد وزن الحمل قبل ما تحاول.','راحة وفرد للظهر كل فترة.','بلّغ عن أي ألم مبكر.'],refs:['dec250-58']},
+ {id:'housekeeping',title:'ترتيب ونظافة الموقع',why:'الانزلاق والتعثر أرخص حادثة تتجنبها وأكثرها إهمالاً.',points:['ممرات فاضية ومحددة بعرض كافي.','الكابلات مرفوعة أو مغطاة.','مخلفات البناء في مكان مخصص أول بأول.','تسريب الزيت يتنضف فوراً ومتغطاش بالرمل وتسيبه.','إضاءة كافية في الممرات والسلالم.','كل واحد مسؤول عن متره.'],refs:['dec250-4']},
+ {id:'hotwork',title:'الأعمال الساخنة',why:'شرارة واحدة في مكان فيه مواد قابلة للاشتعال = حريق كامل في دقايق.',points:['تصريح عمل ساخن معتمد قبل البدء.','إزالة المواد القابلة للاشتعال ١١ متر أو تغطيتها.','مراقب حريق ومطفأة مناسبة طول العمل.','فحص الموقع بعد انتهاء العمل ٦٠ دقيقة.','تأكد من إغلاق الأسطوانات والخراطيم.','ممنوع اللحام على خزان غير مغسول ومختبر.'],refs:['dec250-30','dec250-3']},
+ {id:'confined',title:'دخول الأماكن المغلقة',why:'الغازات السامة تنزل العامل في ثواني من غير ما يصرخ، والمنقذ بيموت وراه كتير.',points:['تصريح دخول + قياس غازات قبل الدخول وأثناءه.','تهوية مستمرة مش مرة واحدة.','مراقب على الفتحة طول الوقت ووسيلة اتصال.','حزام إنقاذ وحبال وثلاثية سحب جاهزة.','خطة إنقاذ — ممنوع الدخول بدونها.','الأكسجين بين ١٩.٥٪ و٢٣.٥٪.'],refs:['dec250-59','dec250-6']},
+ {id:'excavation',title:'الحفر والخنادق',why:'انهيار حفرة ممكن يحصل في لحظة وبدفن عامل تحت متر تراب.',points:['تصريح حفر وفحص الخدمات المدفونة قبل البدء.','دعامات أو ميل آمن حسب نوع التربة.','منع الدخول بالعربيات قريب من الحافة.','سلّم للخروج كل ٧.٥ متر.','مراقبة المياه والغازات في الحفر العميقة.','شخص مراقب فوق الحفرة.'],refs:['dec250-22']},
+ {id:'lifting',title:'الرفع والمناولة الميكانيكية',why:'الحمل اللي بيتأرجح مش بيسأل مين واقف تحته.',points:['خطة رفع للحمل الثقيل + حساب الحمولة.','فحص الأحزمة والسلاسل قبل الاستخدام.','منع الوقوف تحت الحمل نهائياً.','إشارات موحدة ومشغل واحد للإشارة.','الأرض مستوية والأوتاد ممدودة.','الرياح: أوقف الرفع فوق الحد المسموح.'],refs:['dec250-32','dec250-33','dec250-34','dec250-37']},
+ {id:'chemicals',title:'المواد الكيميائية وأوراق بياناتها',why:'اللي مش عارف المادة اللي بيشتغل بيها مش هياخد احتياطه.',points:['SDS متاح في مكان العمل ومقروء.','التخزين حسب التوافق — ممنوع خلط.','مهمات الوقاية حسب SDS مش حسب العادة.','عين غسول ودش طوارئ قريبين وشغالين.','تسريب: احتواء وتبليغ مش تنضيف بالسلك.','التخلص من المخلفات بطريقة معتمدة.'],refs:['dec250-4','dec250-6']},
+ {id:'fire',title:'الوقاية من الحريق والإخلاء',why:'أول دقيقتين بيحددوا إذا كان حريق صغير أو كارثة.',points:['مصادر الاشتعال الثلاثة: وقود، أكسجين، شرارة.','المطفأة المناسبة لكل نوع حريق ومكانها معروف.','ممرات الإخلاء ونقاط التجمع خالية وواضحة.','مين بيعمل إيه وقت الإخلاء — أدوار محددة.','تجربة إخلاء دورية وتسجيلها.','ممنوع إشعال نار مكشوفة بدون تصريح.'],refs:['dec250-3','dec250-6']},
+ {id:'driving',title:'المعدات المتحركة والقيادة داخل الموقع',why:'المعدة الثقيلة مش شايفة اللي وراها، والسرعة داخل الموقع بتقتل.',points:['مسارات محددة للمشاة والمعدات منفصلة.','سرعة محددة داخل الموقع (١٠ كم/س أو أقل).','إشارة صوتية وإضاءة عند الرجوع.','مراقب إشارة للمعدات الكبيرة عند الرجوع.','ممنوع استخدام الموبايل أثناء القيادة.','تأكد من رؤية السائق قبل ما تعدي قدامه.'],refs:['dec250-28']}
+];
+let talkTab='topics', openTalk=null;
+function talkById(id){ return TALK_TOPICS.find(t=>t.id===id); }
+function talkRefs(ids){ return [...new Set(ids||[])].map(id=>{const a=articleById(id); return a?lawById(a.law).short+' '+a.label:'';}).filter(Boolean).join(' • '); }
+function renderTalks(){
+  const saved=store.get('safety_talks',[]);
+  $('#talkTabs').innerHTML=[['topics','الموضوعات',TALK_TOPICS.length],['saved','المحفوظة',saved.length]].map(([id,l,n])=>`<button class="chip ${talkTab===id?'active':''}" data-talk-tab="${id}">${l} <small style="opacity:.75">(${n})</small></button>`).join('');
+  $('#talkFormArea').hidden=true; $('#talkFormArea').innerHTML='';
+  if(talkTab==='saved'){
+    $('#talkTopics').hidden=true; $('#talkSaved').hidden=false;
+    $('#talkSaved').innerHTML = saved.length ? `<div class="section-title">محاضر الاجتماعات المحفوظة</div>`+[...saved].sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).map(m=>{
+      const tp=talkById(m.topicId);
+      return `<div class="saved-permit"><div class="sp-main"><b>${esc(tp?tp.title:m.topicId)} — ${esc(m.f&&m.f.site||'')}</b><small>${esc(m.f&&m.f.date?fmtDate(m.f.date):'')} • حضور: ${(m.attendees||[]).length} • آخر حفظ: ${esc(fmtStamp(m.updatedAt))}</small></div><div style="display:flex;gap:6px"><button class="btn btn-light" data-open-talk="${m.id}">فتح</button><button class="del-btn" data-del-talk="${m.id}">حذف</button></div></div>`;
+    }).join('') : '<div class="empty">مفيش محاضر محفوظة بعد.</div>';
+    return;
+  }
+  $('#talkSaved').hidden=true; $('#talkTopics').hidden=false;
+  $('#talkTopics').innerHTML=TALK_TOPICS.map(t=>`<button class="permit-card" data-talk-open="${t.id}"><span class="pc-ico">${svg('check',30)}</span><span><h3>${esc(t.title)}</h3><p>${esc(t.why)}</p><span class="pc-meta">موضوع جاهز • ${arCount(t.points.length,'نقطة حوار','نقاط حوار')} • ${arCount((t.refs||[]).length,'مرجع قانوني','مراجع قانونية')}</span></span></button>`).join('');
+}
+function talkAttRow(a){ a=a||{}; return `<tr class="talk-att-row"><td><input data-att-name value="${esc(a.name||'')}" style="width:100%;border:0;background:transparent"></td><td><input data-att-role value="${esc(a.role||'')}" style="width:100%;border:0;background:transparent"></td><td style="height:34px"></td></tr>`; }
+function openTalkForm(id, instanceId){
+  const tp=talkById(id); if(!tp) return;
+  let data={f:{},points:[],attendees:[],notes:'',next:''};
+  if(instanceId){ const m=store.get('safety_talks',[]).find(x=>x.id===instanceId); if(m) data=JSON.parse(JSON.stringify(m)); }
+  data.f=data.f||{}; if(!data.f.date) data.f.date=todayISO();
+  if(!data.f.site){ const st=store.get('safety_settings',{}); if(st.facility) data.f.site=st.facility; if(st.officer) data.f.presenter=st.officer; }
+  openTalk={topicId:id,instanceId:instanceId||null,data};
+  $('#talkTopics').hidden=true; $('#talkSaved').hidden=true; $('#talkTabs').style.display='none';
+  const area=$('#talkFormArea'); area.hidden=false;
+  const att=data.attendees&&data.attendees.length?data.attendees:Array.from({length:6},()=>({}));
+  area.innerHTML=`<div class="permit-form-head"><div><h2>${esc(tp.title)}</h2><div class="muted small">محضر اجتماع سلامة — املأ الحضور ووقّع بعد الشرح</div></div><button class="btn btn-light" id="backFromTalk">رجوع</button></div>
+  <div class="permit-actions"><button class="btn btn-primary" id="saveTalkBtn">حفظ</button><button class="btn btn-light" id="printTalkBtn">${svg('print',16)} طباعة</button><button class="btn btn-light" id="exportTalkBtn">${svg('download',16)} Word</button><button class="btn btn-light" id="newTalkBtn">نموذج جديد</button></div>
+  <div class="permit-paper" id="talkPaper">
+    <h1>محضر اجتماع سلامة — ${esc(tp.title)}</h1>
+    <h2>1. بيانات الاجتماع</h2>
+    <div class="pp-grid">
+      <label class="pp-field">التاريخ<input dir="ltr" style="text-align:left" type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield data-tf="date" value="${data.f.date?fmtDate(data.f.date):''}"></label>
+      <label class="pp-field">الموقع / المشروع<input data-tf="site" value="${esc(data.f.site||'')}"></label>
+      <label class="pp-field">مقدّم الاجتماع<input data-tf="presenter" value="${esc(data.f.presenter||'')}"></label>
+      <label class="pp-field">المدة (دقيقة)<input data-tf="duration" value="${esc(data.f.duration||'15')}"></label>
+    </div>
+    <h2>2. أهمية الموضوع</h2>
+    <p class="talk-why">${esc(tp.why)}</p>
+    <h2>3. نقاط الحوار</h2>
+    <div class="pp-checks"><div class="pp-legend">☐ لم يُشرح &nbsp;·&nbsp; ☑ تم شرحه</div>${tp.points.map((p,i)=>`<label class="pp-check"><input type="checkbox" data-tp="${i}" ${(data.points||[]).includes(i)?'checked':''}><span>${esc(p)}</span></label>`).join('')}</div>
+    <h2>4. الحضور والتوقيعات</h2>
+    <table class="talk-att"><thead><tr><th>الاسم</th><th>الوظيفة / الشركة</th><th>التوقيع</th></tr></thead><tbody>${att.map(talkAttRow).join('')}</tbody></table>
+    <button class="btn btn-light no-print" id="addAttRow" style="margin-top:6px">+ إضافة صف</button>
+    <h2>5. ملاحظات ومهام متابعة</h2>
+    <label class="pp-field">ملاحظات<textarea data-tf="notes" rows="3">${esc(data.notes||'')}</textarea></label>
+    <label class="pp-field">موضوع الاجتماع القادم<input data-tf="next" value="${esc(data.next||'')}"></label>
+    <div class="pp-note">المراجع القانونية: ${talkRefs(tp.refs)||'—'} — راجع نص المادة من المكتبة. المحضر للاسترشاد ويُعتمد من مسؤول السلامة.</div>
+  </div>`;
+  window.scrollTo(0,0);
+}
+function collectTalk(){
+  if(!openTalk) return null;
+  const d={topicId:openTalk.topicId,f:{},points:[],attendees:[],notes:'',next:''};
+  $$('#talkFormArea [data-tf]').forEach(el=>d.f[el.dataset.tf]=el.value);
+  $$('#talkFormArea [data-tp]:checked').forEach(el=>d.points.push(Number(el.dataset.tp)));
+  $$('#talkFormArea .talk-att-row').forEach(r=>{ const n=(r.querySelector('[data-att-name]').value||'').trim(); const ro=(r.querySelector('[data-att-role]').value||'').trim(); if(n||ro) d.attendees.push({name:n,role:ro}); });
+  d.notes=d.f.notes||''; d.next=d.f.next||'';
+  return d;
+}
+function saveTalk(){
+  const d=collectTalk(); if(!d) return;
+  const list=store.get('safety_talks',[]);
+  if(openTalk.instanceId){ const i=list.findIndex(x=>x.id===openTalk.instanceId); if(i>=0) list[i]={...list[i],topicId:d.topicId,f:d.f,points:d.points,attendees:d.attendees,notes:d.notes,next:d.next,updatedAt:new Date().toISOString()}; }
+  else { const id='talk-'+Date.now(); list.push({id,topicId:d.topicId,f:d.f,points:d.points,attendees:d.attendees,notes:d.notes,next:d.next,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}); openTalk.instanceId=id; }
+  store.set('safety_talks',list); toast('تم حفظ المحضر');
+}
+function talkPrintableHtml(){
+  const el=$('#talkPaper'); if(!el) return '';
+  const clone=el.cloneNode(true);
+  clone.querySelectorAll('input').forEach(inp=>{ const sp=document.createElement('span'); if(inp.type==='checkbox'){ sp.textContent=inp.checked?'☑ ':'☐ '; inp.replaceWith(sp); return; } sp.textContent=(inp.type==='date'&&inp.value)?fmtDate(inp.value):(inp.value||''); inp.replaceWith(sp); });
+  clone.querySelectorAll('select').forEach(sel=>{ const sp=document.createElement('span'); sp.textContent=sel.value?sel.options[sel.selectedIndex].text:''; sel.replaceWith(sp); });
+  clone.querySelectorAll('textarea').forEach(ta=>{ const sp=document.createElement('span'); sp.textContent=ta.value||''; ta.replaceWith(sp); });
+  return clone.innerHTML;
+}
+function printTalk(){
+  const paper=$('#talkPaper'); if(!paper) return;
+  const backup=paper.innerHTML; paper.innerHTML=talkPrintableHtml();
+  document.body.classList.add('print-talk');
+  let done=false; const restore=()=>{ if(done) return; done=true; document.body.classList.remove('print-talk'); paper.innerHTML=backup; window.removeEventListener('afterprint',restore); };
+  window.addEventListener('afterprint',restore); window.print(); setTimeout(restore,2000);
+}
+function exportTalkWord(){
+  const tp=talkById(openTalk.topicId); if(!tp) return;
+  const header='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>'+esc(tp.title)+'</title><style>body{font-family:Tahoma,Arial,sans-serif;direction:rtl;font-size:11pt;line-height:1.6}h1{text-align:center;color:#0d5c63}h2{color:#0d5c63;border-bottom:1px solid #0d5c63;padding-bottom:3px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #777;padding:4px;text-align:right}th{background:#e3f2f1}input{border:0;background:transparent}</style></head><body dir="rtl">';
+  download(('محضر اجتماع - '+tp.title+' - '+(openTalk.data.f.date||'')).replace(/[\\/:*?"<>|]/g,'-')+'.doc', header+talkPrintableHtml()+'</body></html>','application/msword');
+  toast('تم تنزيل Word');
+}
+function deleteTalk(id){ if(!confirm('حذف هذا المحضر؟')) return; store.set('safety_talks',store.get('safety_talks',[]).filter(x=>x.id!==id)); renderTalks(); toast('تم الحذف'); }
+document.addEventListener('click', e=>{
+  const t=e.target;
+  const tab=t.closest('[data-talk-tab]'); if(tab){ talkTab=tab.dataset.talkTab; renderTalks(); return; }
+  const op=t.closest('[data-talk-open]'); if(op){ openTalkForm(op.dataset.talkOpen); return; }
+  if(t.closest('#backFromTalk')){ openTalk=null; $('#talkTabs').style.display=''; renderTalks(); return; }
+  if(t.closest('#saveTalkBtn')){ saveTalk(); return; }
+  if(t.closest('#printTalkBtn')){ printTalk(); return; }
+  if(t.closest('#exportTalkBtn')){ exportTalkWord(); return; }
+  if(t.closest('#newTalkBtn')){ const id=openTalk.topicId; openTalk=null; openTalkForm(id); return; }
+  if(t.closest('#addAttRow')){ const tb=$('#talkPaper .talk-att tbody'); if(tb) tb.insertAdjacentHTML('beforeend',talkAttRow({})); return; }
+  const ot=t.closest('[data-open-talk]'); if(ot){ const m=store.get('safety_talks',[]).find(x=>x.id===ot.dataset.openTalk); if(m) openTalkForm(m.topicId,m.id); return; }
+  const dt=t.closest('[data-del-talk]'); if(dt){ deleteTalk(dt.dataset.delTalk); return; }
+});
 
 /* ---------- Settings ---------- */
 function renderSettings(){
