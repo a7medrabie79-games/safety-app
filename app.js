@@ -50,7 +50,7 @@ function csvCell(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }
 function downloadCSV(name, rows){ const csv='\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n'); download(name,csv,'text/csv;charset=utf-8'); }
 
 /* ---------- Navigation ---------- */
-const views = ['home','library','standards','checklists','permits','talks','training','ppe','field','audits','exams','assets','emergency','risks','incidents','settings'];
+const views = ['home','library','standards','checklists','permits','talks','training','ppe','field','audits','exams','assets','chems','emergency','risks','incidents','settings'];
 let currentView='home';
 function go(view){
   if(!views.includes(view)) view='home';
@@ -70,6 +70,7 @@ function go(view){
   if(view==='audits') renderAudits();
   if(view==='exams') renderExams();
   if(view==='assets') renderAssets();
+  if(view==='chems') renderChems();
   if(view==='emergency') renderEmergency();
   if(view==='risks') renderRisks();
   if(view==='incidents') renderIncidents();
@@ -1441,6 +1442,50 @@ document.addEventListener('click', e=>{
   if(t.closest('#exportAssetBtn')){ exportAssetsCSV(); return; }
   if(t.closest('#printAssetBtn')){ printAssets(); return; }
   const d=t.closest('[data-delasset]'); if(d){ if(confirm('حذف الأصل؟')){ store.set('safety_assets',store.get('safety_assets',[]).filter(x=>x.id!==d.dataset.delasset)); renderAssets(); } return; }
+});
+
+
+/* ---------- سجل المواد الكيميائية ---------- */
+function chemStatus(c){ if(!c.sds) return {k:'exp',l:'SDS ناقص'}; if(c.qty&&Number(c.qty)>Number(c.max||0)&&Number(c.max)>0) return {k:'soon',l:'تجاوز الحد'}; return {k:'ok',l:'مكتمل'}; }
+function renderChems(){
+  const list=store.get('safety_chems',[]);
+  const miss=list.filter(c=>!c.sds).length, haz=list.filter(c=>c.hazard).length;
+  $('#chemStats').innerHTML=`<div class="kpi"><b>${list.length}</b><span>مادة</span></div><div class="kpi"><b>${miss}</b><span>SDS ناقص</span></div><div class="kpi"><b>${haz}</b><span>خطرة</span></div>`;
+  $('#chemEmpty').hidden=list.length>0;
+  if(!list.length){ $('#chemTableWrap').innerHTML=''; return; }
+  const sorted=[...list].sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  $('#chemTableWrap').innerHTML=`<table><thead><tr><th>المادة</th><th>SDS</th><th></th></tr></thead><tbody>${sorted.map(c=>{const s=chemStatus(c);return `<tr><td>${esc(c.name)}<br><small class="muted">${c.cas?'CAS '+esc(c.cas)+' • ':''}${esc(c.qty||'')} ${esc(c.unit||'')}${c.loc?' • '+esc(c.loc):''}${c.hazard?' • '+esc(c.hazard):''}</small></td><td><span class="trn-badge ${s.k}">${esc(s.l)}</span></td><td><button class="del-btn" data-delchem="${c.id}">حذف</button></td></tr>`;}).join('')}</tbody></table>`;
+}
+function chemForm(){
+  $('#modalTitle').textContent='إضافة مادة كيميائية';
+  $('#modalBody').innerHTML=`<div class="field"><span>اسم المادة</span><input id="chName" placeholder="مثال: أسيتون"></div>
+    <div class="field-row"><label class="field"><span>CAS</span><input id="chCas" dir="ltr"></label><label class="field"><span>التصنيف / الخطر</span><input id="chHazard" placeholder="قابل للاشتعال / سام"></label></div>
+    <div class="field-row"><label class="field"><span>الكمية</span><input id="chQty" inputmode="decimal"></label><label class="field"><span>الوحدة</span><input id="chUnit" placeholder="لتر / كجم"></label></div>
+    <div class="field-row"><label class="field"><span>الموقع / التخزين</span><input id="chLoc"></label><label class="field"><span>الحد الأقصى المسموح</span><input id="chMax" inputmode="decimal"></label></div>
+    <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="chSds" checked style="width:auto"> <span>SDS متاح في موقع العمل</span></label>
+    <div class="form-actions"><button class="btn btn-primary" id="saveChem">حفظ</button><button class="btn btn-light" id="cancelChem">إلغاء</button></div>`;
+  openModal();
+  $('#saveChem').onclick=()=>{
+    const name=$('#chName').value.trim(); if(!name){ toast('اكتب اسم المادة'); return; }
+    const list=store.get('safety_chems',[]);
+    list.push({id:uid(),name,cas:$('#chCas').value.trim(),hazard:$('#chHazard').value.trim(),qty:$('#chQty').value.trim(),unit:$('#chUnit').value.trim(),loc:$('#chLoc').value.trim(),max:$('#chMax').value.trim(),sds:$('#chSds').checked});
+    store.set('safety_chems',list); closeModal(); renderChems(); toast('تم حفظ المادة');
+  };
+  $('#cancelChem').onclick=closeModal;
+}
+function exportChemsCSV(){
+  const list=store.get('safety_chems',[]); if(!list.length){ toast('لا توجد بيانات'); return; }
+  const rows=[['المادة','CAS','الخطر','الكمية','الوحدة','الموقع','الحد الأقصى','SDS','الحالة']];
+  list.forEach(c=>rows.push([c.name,c.cas,c.hazard,c.qty,c.unit,c.loc,c.max,c.sds?'متاح':'ناقص',chemStatus(c).l]));
+  downloadCSV('سجل-المواد-الكيميائية.csv',rows); toast('تم تنزيل CSV');
+}
+function printChems(){ document.body.classList.add('print-chem'); window.print(); setTimeout(()=>document.body.classList.remove('print-chem'),800); }
+document.addEventListener('click', e=>{
+  const t=e.target;
+  if(t.closest('#addChemBtn')){ chemForm(); return; }
+  if(t.closest('#exportChemBtn')){ exportChemsCSV(); return; }
+  if(t.closest('#printChemBtn')){ printChems(); return; }
+  const d=t.closest('[data-delchem]'); if(d){ if(confirm('حذف المادة؟')){ store.set('safety_chems',store.get('safety_chems',[]).filter(x=>x.id!==d.dataset.delchem)); renderChems(); } return; }
 });
 
 /* ---------- Settings ---------- */
