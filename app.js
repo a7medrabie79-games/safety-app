@@ -50,7 +50,7 @@ function csvCell(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }
 function downloadCSV(name, rows){ const csv='\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n'); download(name,csv,'text/csv;charset=utf-8'); }
 
 /* ---------- Navigation ---------- */
-const views = ['home','library','standards','checklists','permits','talks','training','ppe','emergency','risks','incidents','settings'];
+const views = ['home','library','standards','checklists','permits','talks','training','ppe','field','audits','emergency','risks','incidents','settings'];
 let currentView='home';
 function go(view){
   if(!views.includes(view)) view='home';
@@ -66,6 +66,8 @@ function go(view){
   if(view==='talks') renderTalks();
   if(view==='training') renderTraining();
   if(view==='ppe') renderPpe();
+  if(view==='field') renderField();
+  if(view==='audits') renderAudits();
   if(view==='emergency') renderEmergency();
   if(view==='risks') renderRisks();
   if(view==='incidents') renderIncidents();
@@ -781,6 +783,7 @@ const TALK_TOPICS=[
  {id:'driving',title:'المعدات المتحركة والقيادة داخل الموقع',why:'المعدة الثقيلة مش شايفة اللي وراها، والسرعة داخل الموقع بتقتل.',points:['مسارات محددة للمشاة والمعدات منفصلة.','سرعة محددة داخل الموقع (١٠ كم/س أو أقل).','إشارة صوتية وإضاءة عند الرجوع.','مراقب إشارة للمعدات الكبيرة عند الرجوع.','ممنوع استخدام الموبايل أثناء القيادة.','تأكد من رؤية السائق قبل ما تعدي قدامه.'],refs:['dec250-28']}
 ];
 let talkTab='topics', openTalk=null;
+let fieldTab='obs';
 function talkById(id){ return TALK_TOPICS.find(t=>t.id===id); }
 function talkRefs(ids){ return [...new Set(ids||[])].map(id=>{const a=articleById(id); return a?lawById(a.law).short+' '+a.label:'';}).filter(Boolean).join(' • '); }
 function renderTalks(){
@@ -992,6 +995,178 @@ document.addEventListener('click', e=>{
   if(t.closest('#exportPpeBtn')){ exportPpeCSV(); return; }
   if(t.closest('#printPpeBtn')){ printPpe(); return; }
   const d=t.closest('[data-delppe]'); if(d){ if(confirm('حذف عملية الصرف؟')){ store.set('safety_ppe',store.get('safety_ppe',[]).filter(x=>x.id!==d.dataset.delppe)); renderPpe(); toast('تم الحذف'); } return; }
+});
+
+
+/* ---------- الملاحظات والإجراءات التصحيحية ---------- */
+const OBS_TYPES=[['unsafe_act','تصرف غير آمن'],['unsafe_cond','وضع غير آمن'],['near_miss','حادث وشيك'],['positive','ملاحظة إيجابية']];
+const ACT_STATUS=[['open','مفتوح'],['progress','جاري'],['closed','مغلق']];
+function actStatus(a){
+  if(a.status==='closed') return {k:'ok',l:'مغلق'};
+  const dk=dateKey(a.due); const today=dateKey(fmtDate(todayISO()));
+  if(dk && dk<today) return {k:'exp',l:'متأخر'};
+  return a.status==='progress'?{k:'soon',l:'جاري'}:{k:'none',l:'مفتوح'};
+}
+function renderField(){
+  const obs=store.get('safety_obs',[]), acts=store.get('safety_actions',[]);
+  const open=acts.filter(a=>a.status!=='closed').length;
+  const late=acts.filter(a=>actStatus(a).k==='exp').length;
+  const month=(fmtDate(todayISO())||'').slice(3);
+  const obsMonth=obs.filter(o=>String(o.date||'').slice(3)===month).length;
+  $('#fieldStats').innerHTML=`<div class="kpi"><b>${open}</b><span>إجراء مفتوح</span></div><div class="kpi"><b>${late}</b><span>متأخر</span></div><div class="kpi"><b>${obsMonth}</b><span>ملاحظة هذا الشهر</span></div>`;
+  const tabs=[['obs','الملاحظات',obs.length],['acts','الإجراءات',acts.length]];
+  $('#fieldTabs').innerHTML=tabs.map(([id,l,n])=>`<button class="chip ${fieldTab===id?'active':''}" data-field-tab="${id}">${l} <small style="opacity:.75">(${n})</small></button>`).join('');
+  if(fieldTab==='acts'){
+    $('#fieldObs').hidden=true; $('#fieldActs').hidden=false;
+    const sorted=[...acts].sort((a,b)=>String(dateKey(a.due)||'99999999').localeCompare(String(dateKey(b.due)||'99999999')));
+    $('#fieldActs').innerHTML=acts.length?`<div class="table-wrap"><table><thead><tr><th>الإجراء</th><th>الحالة</th><th></th></tr></thead><tbody>${sorted.map(a=>{const s=actStatus(a);return `<tr><td>${esc(a.title)}<br><small class="muted">${esc(a.owner||'بدون مسؤول')} • استحقاق ${esc(a.due?fmtDate(a.due):'—')}${a.source?' • '+esc(a.source):''}</small></td><td><span class="trn-badge ${s.k}">${esc(s.l)}</span></td><td><div style="display:flex;gap:4px"><button class="btn btn-light" data-act-next="${a.id}">${a.status==='closed'?'فتح':(a.status==='open'?'بدء':'إغلاق')}</button><button class="del-btn" data-delact="${a.id}">حذف</button></div></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">مفيش إجراءات بعد. أي ملاحظة أو حادث ممكن يولّد إجراء.</div>';
+    return;
+  }
+  $('#fieldActs').hidden=true; $('#fieldObs').hidden=false;
+  const os=[...obs].sort((a,b)=>dateKey(b.date).localeCompare(dateKey(a.date)));
+  $('#fieldObs').innerHTML=obs.length?`<div class="table-wrap"><table><thead><tr><th>الملاحظة</th><th></th></tr></thead><tbody>${os.map(o=>`<tr><td>${esc(o.desc)}<br><small class="muted">${esc(fmtDate(o.date))} • ${esc((OBS_TYPES.find(t=>t[0]===o.type)||[])[1]||o.type)}${o.loc?' • '+esc(o.loc):''}${o.reporter?' • '+esc(o.reporter):''}${o.actionId?' • له إجراء تصحيحي':''}</small></td><td><button class="del-btn" data-delobs="${o.id}">حذف</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">مفيش ملاحظات مسجلة. سجّل أول ملاحظة من الميدان.</div>';
+}
+function obsForm(){
+  $('#modalTitle').textContent='تسجيل ملاحظة ميدانية';
+  $('#modalBody').innerHTML=`<div class="field-row"><label class="field"><span>التاريخ</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="oDate" value="${fmtDate(todayISO())}"></label><label class="field"><span>النوع</span><select id="oType">${OBS_TYPES.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label></div>
+    <div class="field"><span>الوصف</span><textarea id="oDesc" placeholder="إيه اللي شفته؟ مكانه فين؟"></textarea></div>
+    <div class="field-row"><label class="field"><span>الموقع / القسم</span><input id="oLoc"></label><label class="field"><span>مين بلّغ</span><input id="oRep"></label></div>
+    <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="oMakeAct" checked style="width:auto"> <span>إنشاء إجراء تصحيحي فوراً</span></label>
+    <div class="field-row"><label class="field"><span>المسؤول عن الإجراء</span><input id="oOwner"></label><label class="field"><span>الاستحقاق</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="oDue"></label></div>
+    <div class="form-actions"><button class="btn btn-primary" id="saveObs">حفظ</button><button class="btn btn-light" id="cancelObs">إلغاء</button></div>`;
+  openModal();
+  $('#saveObs').onclick=()=>{
+    const desc=$('#oDesc').value.trim(); if(!desc){ toast('اكتب وصف الملاحظة'); return; }
+    const obs=store.get('safety_obs',[]);
+    const id=uid(); const rec={id,date:$('#oDate').value,type:$('#oType').value,desc,loc:$('#oLoc').value.trim(),reporter:$('#oRep').value.trim()};
+    if($('#oMakeAct').checked){
+      const acts=store.get('safety_actions',[]); const aid=uid();
+      acts.push({id:aid,title:desc.slice(0,90),source:'ملاحظة ميدانية',owner:$('#oOwner').value.trim(),due:$('#oDue').value,status:'open',notes:''});
+      store.set('safety_actions',acts); rec.actionId=aid;
+    }
+    obs.push(rec); store.set('safety_obs',obs); closeModal(); renderField(); toast('تم حفظ الملاحظة');
+  };
+  $('#cancelObs').onclick=closeModal;
+}
+function actionForm(){
+  $('#modalTitle').textContent='إجراء تصحيحي جديد';
+  $('#modalBody').innerHTML=`<div class="field"><span>الإجراء المطلوب</span><input id="aTitle" placeholder="مثال: تركيب حاجز حول فتحة الحفر"></div>
+    <div class="field-row"><label class="field"><span>المسؤول</span><input id="aOwner"></label><label class="field"><span>الاستحقاق</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="aDue"></label></div>
+    <div class="field-row"><label class="field"><span>المصدر</span><select id="aSource"><option>ملاحظة ميدانية</option><option>حادث</option><option>تدقيق</option><option>تفتيش</option><option>أخرى</option></select></label><label class="field"><span>الأولوية</span><select id="aPrio"><option>عادية</option><option>عالية</option><option>عاجلة</option></select></label></div>
+    <div class="form-actions"><button class="btn btn-primary" id="saveAct">حفظ</button><button class="btn btn-light" id="cancelAct">إلغاء</button></div>`;
+  openModal();
+  $('#saveAct').onclick=()=>{
+    const title=$('#aTitle').value.trim(); if(!title){ toast('اكتب الإجراء'); return; }
+    const acts=store.get('safety_actions',[]);
+    acts.push({id:uid(),title,source:$('#aSource').value,owner:$('#aOwner').value.trim(),due:$('#aDue').value,status:'open',prio:$('#aPrio').value});
+    store.set('safety_actions',acts); closeModal(); renderField(); toast('تم حفظ الإجراء');
+  };
+  $('#cancelAct').onclick=closeModal;
+}
+function exportFieldCSV(){
+  const obs=store.get('safety_obs',[]), acts=store.get('safety_actions',[]);
+  if(!obs.length&&!acts.length){ toast('لا توجد بيانات'); return; }
+  const rows=[['النوع','التاريخ','الوصف','الموقع','المُبلِّغ'],...obs.map(o=>['ملاحظة',o.date,o.desc,o.loc,o.reporter]),[],['الإجراء','المسؤول','الاستحقاق','الحالة','المصدر'],...acts.map(a=>[a.title,a.owner,a.due,actStatus(a).l,a.source])];
+  downloadCSV('الملاحظات-والإجراءات.csv',rows); toast('تم تنزيل CSV');
+}
+function printField(){ document.body.classList.add('print-field'); window.print(); setTimeout(()=>document.body.classList.remove('print-field'),800); }
+document.addEventListener('click', e=>{
+  const t=e.target;
+  const tb=t.closest('[data-field-tab]'); if(tb){ fieldTab=tb.dataset.fieldTab; renderField(); return; }
+  if(t.closest('#addObsBtn')){ obsForm(); return; }
+  if(t.closest('#addActBtn')){ actionForm(); return; }
+  if(t.closest('#exportFieldBtn')){ exportFieldCSV(); return; }
+  if(t.closest('#printFieldBtn')){ printField(); return; }
+  const an=t.closest('[data-act-next]'); if(an){ const list=store.get('safety_actions',[]); const a=list.find(x=>x.id===an.dataset.actNext); if(a){ a.status=a.status==='closed'?'open':(a.status==='open'?'progress':'closed'); if(a.status==='closed') a.closedAt=new Date().toISOString(); store.set('safety_actions',list); renderField(); toast('تم تحديث الحالة'); } return; }
+  const da=t.closest('[data-delact]'); if(da){ if(confirm('حذف الإجراء؟')){ store.set('safety_actions',store.get('safety_actions',[]).filter(x=>x.id!==da.dataset.delact)); renderField(); } return; }
+  const dob=t.closest('[data-delobs]'); if(dob){ if(confirm('حذف الملاحظة؟')){ store.set('safety_obs',store.get('safety_obs',[]).filter(x=>x.id!==dob.dataset.delobs)); renderField(); } return; }
+});
+
+
+/* ---------- التدقيقات والتفتيش بدرجة ---------- */
+const AUDIT_ITEMS=[
+ 'الممرات والمخارج خالية ومحددة',
+ 'معدات الوقاية الشخصية مستخدمة ومناسبة',
+ 'السقالات والسلالم سليمة ومثبتة',
+ 'الحفر محمية ومسورة ووسائل الخروج متاحة',
+ 'الكهرباء: لوحات مغلقة وكابلات سليمة',
+ 'معدات الإطفاء موجودة وصالحة',
+ 'الإسعافات الأولية متاحة ومكتملة',
+ 'المواد الكيميائية مخزنة وموسومة وSDS متاح',
+ 'المعدات الثقيلة مفصولة ومفحوصة',
+ 'ترتيب ونظافة الموقع (Housekeeping)',
+ 'لافتات التحذير والمناطق المحظورة',
+ 'تصاريح العمل معتمدة ومعلقة في الموقع'
+];
+function auditScore(a){
+  const app=(a.results||[]).filter(r=>r==='pass').length;
+  const fail=(a.results||[]).filter(r=>r==='fail').length;
+  const tot=app+fail;
+  return {app,fail,tot,score:tot?Math.round(app*100/tot):0};
+}
+function renderAudits(){
+  const list=store.get('safety_audits',[]);
+  const avg=list.length?Math.round(list.reduce((s,a)=>s+auditScore(a).score,0)/list.length):0;
+  const fails=list.reduce((s,a)=>s+auditScore(a).fail,0);
+  $('#audStats').innerHTML=`<div class="kpi"><b>${list.length}</b><span>تدقيق</span></div><div class="kpi"><b>${avg}%</b><span>متوسط الالتزام</span></div><div class="kpi"><b>${fails}</b><span>ملاحظات عدم مطابقة</span></div>`;
+  $('#audEmpty').hidden=list.length>0;
+  if(!list.length){ $('#audTableWrap').innerHTML=''; return; }
+  const sorted=[...list].sort((a,b)=>dateKey(b.date).localeCompare(dateKey(a.date)));
+  $('#audTableWrap').innerHTML=`<div class="table-wrap"><table><thead><tr><th>التدقيق</th><th>الدرجة</th><th></th></tr></thead><tbody>${sorted.map(a=>{const s=auditScore(a);return `<tr><td>${esc(a.title)}<br><small class="muted">${esc(fmtDate(a.date))} • ${esc(a.area||'—')} • ${esc(a.auditor||'—')}</small></td><td><b>${s.score}%</b><br><small class="muted">${s.app}/${s.tot}</small></td><td><div style="display:flex;gap:4px"><button class="btn btn-light" data-open-audit="${a.id}">فتح</button><button class="del-btn" data-delaudit="${a.id}">حذف</button></div></td></tr>`;}).join('')}</tbody></table></div>`;
+}
+function auditForm(){
+  $('#modalTitle').textContent='تدقيق جديد';
+  $('#modalBody').innerHTML=`<div class="field"><span>عنوان التدقيق</span><input id="auTitle" placeholder="مثال: تفتيش أسبوعي — قطاع B"></div>
+    <div class="field-row"><label class="field"><span>التاريخ</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="auDate" value="${fmtDate(todayISO())}"></label><label class="field"><span>الموقع / القطاع</span><input id="auArea"></label></div>
+    <div class="field"><span>المدقق</span><input id="auAuditor"></div>
+    <div class="form-actions"><button class="btn btn-primary" id="saveAudit">حفظ وبدء البنود</button><button class="btn btn-light" id="cancelAudit">إلغاء</button></div>`;
+  openModal();
+  $('#saveAudit').onclick=()=>{
+    const title=$('#auTitle').value.trim(); if(!title){ toast('اكتب عنوان التدقيق'); return; }
+    const list=store.get('safety_audits',[]);
+    const rec={id:uid(),title,date:$('#auDate').value,area:$('#auArea').value.trim(),auditor:$('#auAuditor').value.trim(),results:AUDIT_ITEMS.map(()=>'')};
+    list.push(rec); store.set('safety_audits',list); closeModal(); openAudit(rec.id);
+  };
+  $('#cancelAudit').onclick=closeModal;
+}
+function openAudit(id){
+  const list=store.get('safety_audits',[]); const a=list.find(x=>x.id===id); if(!a) return;
+  $('#audListWrap').hidden=true; $('#audFormArea').hidden=false;
+  const s=auditScore(a);
+  $('#audFormArea').innerHTML=`<div class="permit-form-head"><div><h2>${esc(a.title)}</h2><div class="muted small">${esc(fmtDate(a.date))} • ${esc(a.area||'')} • ${esc(a.auditor||'')}</div></div><button class="btn btn-light" id="backFromAudit">رجوع</button></div>
+    <div class="kpi-grid"><div class="kpi"><b id="audLiveScore">${s.score}%</b><span>الالتزام</span></div><div class="kpi"><b id="audLiveFail">${s.fail}</b><span>عدم مطابقة</span></div></div>
+    <div class="permit-paper" id="auditPaper">
+      <h1>تقرير تدقيق — ${esc(a.title)}</h1>
+      <div class="pp-grid"><label class="pp-field">التاريخ<input data-af="date" value="${esc(fmtDate(a.date))}" readonly></label><label class="pp-field">الموقع<input data-af="area" value="${esc(a.area||'')}"></label><label class="pp-field">المدقق<input data-af="auditor" value="${esc(a.auditor||'')}"></label></div>
+      <h2>بنود التفتيش</h2>
+      <div class="pp-checks">${AUDIT_ITEMS.map((it,i)=>`<div class="audit-item"><span>${i+1}. ${esc(it)}</span><span class="audit-opts">${[['pass','مطابق'],['fail','غير مطابق'],['na','لا ينطبق']].map(([v,l])=>`<label><input type="radio" name="ai${i}" value="${v}" data-ai="${i}" ${a.results[i]===v?'checked':''}> ${l}</label>`).join('')}</span></div>`).join('')}</div>
+      <div class="pp-note">الدرجة = عدد البنود المطابقة ÷ (المطابقة + غير المطابقة). «لا ينطبق» لا تُحسب.</div>
+    </div>
+    <div class="permit-actions"><button class="btn btn-primary" id="saveAuditBtn">حفظ</button><button class="btn btn-light" id="printAuditBtn">طباعة</button><button class="btn btn-light" id="exportAuditBtn">Word</button></div>`;
+  $('#backFromAudit').onclick=()=>{ $('#audFormArea').hidden=true; $('#audListWrap').hidden=false; renderAudits(); };
+  const collect=()=>{ const r=[...AUDIT_ITEMS].map(()=>''); $$('#audFormArea [data-ai]').forEach(el=>{ if(el.checked) r[Number(el.dataset.ai)]=el.value; }); return r; };
+  const refresh=()=>{ const sc=auditScore({results:collect()}); $('#audLiveScore').textContent=sc.score+'%'; $('#audLiveFail').textContent=sc.fail; };
+  $$('#audFormArea [data-ai]').forEach(el=>el.addEventListener('change',refresh));
+  $('#saveAuditBtn').onclick=()=>{
+    const all=store.get('safety_audits',[]); const i=all.findIndex(x=>x.id===id); if(i<0) return;
+    all[i]={...all[i],results:collect(),area:$('[data-af="area"]').value.trim(),auditor:$('[data-af="auditor"]').value.trim()};
+    store.set('safety_audits',all);
+    const fails=collect().map((v,k)=>v==='fail'?k:-1).filter(k=>k>=0);
+    if(fails.length){ const acts=store.get('safety_actions',[]); fails.forEach(k=>acts.push({id:uid(),title:'عدم مطابقة: '+AUDIT_ITEMS[k],source:'تدقيق: '+all[i].title,owner:'',due:'',status:'open'})); store.set('safety_actions',acts); toast('تم الحفظ + '+fails.length+' إجراء تصحيحي'); }
+    else toast('تم حفظ التدقيق');
+  };
+  $('#printAuditBtn').onclick=()=>{ document.body.classList.add('print-audit'); window.print(); setTimeout(()=>document.body.classList.remove('print-audit'),800); };
+  $('#exportAuditBtn').onclick=()=>{
+    const rows=[['البند','النتيجة']]; AUDIT_ITEMS.forEach((it,i)=>rows.push([it,({pass:'مطابق',fail:'غير مطابق',na:'لا ينطبق'})[collect()[i]]||'لم يُقيَّم']));
+    rows.push([],['الدرجة',auditScore({results:collect()}).score+'%']);
+    downloadCSV('تدقيق-'+all[i].title.replace(/[\\/:*?"<>|]/g,'-')+'.csv',rows); toast('تم تنزيل CSV');
+  };
+}
+document.addEventListener('click', e=>{
+  const t=e.target;
+  if(t.closest('#addAuditBtn')){ auditForm(); return; }
+  const o=t.closest('[data-open-audit]'); if(o){ openAudit(o.dataset.openAudit); return; }
+  const d=t.closest('[data-delaudit]'); if(d){ if(confirm('حذف التدقيق؟')){ store.set('safety_audits',store.get('safety_audits',[]).filter(x=>x.id!==d.dataset.delaudit)); renderAudits(); } return; }
 });
 
 /* ---------- Settings ---------- */
