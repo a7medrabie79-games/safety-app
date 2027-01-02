@@ -1351,6 +1351,7 @@ const EXAM_BANK={
 const EXAM_SECTORS={'مهمات الوقاية الشخصية':['مواقع','مصانع','فنادق'],'العمل على المرتفعات':['مواقع','مصانع'],'سلامة الكهرباء':['مواقع','مصانع','فنادق'],'المناولة اليدوية':['مواقع','مصانع','فنادق'],'ترتيب ونظافة الموقع':['مواقع','مصانع','فنادق'],'الأعمال الساخنة':['مواقع','مصانع'],'الأماكن المغلقة':['مواقع','مصانع'],'الحفر والخنادق':['مواقع'],'الرفع والمناولة':['مواقع','مصانع'],'المواد الكيميائية':['مصانع','فنادق','مواقع'],'الحريق والإخلاء':['مواقع','مصانع','فنادق'],'المعدات المتحركة':['مواقع','مصانع']};
 function examTopicsForSector(){ const sec=getSector(); return Object.keys(EXAM_BANK).filter(t=>(EXAM_SECTORS[t]||['مواقع','مصانع','فنادق']).includes(sec)); }
 const EXAM_TOPICS=Object.keys(EXAM_BANK);
+if(window.EXTRA_EXAMS){ Object.keys(window.EXTRA_EXAMS).forEach(k=>{ EXAM_BANK[k]=window.EXTRA_EXAMS[k]; if(window.EXTRA_EXAM_SECTORS&&window.EXTRA_EXAM_SECTORS[k]) EXAM_SECTORS[k]=window.EXTRA_EXAM_SECTORS[k]; }); }
 window.EXAM_BANK=EXAM_BANK;
 let examState=null, examTimer=null;
 
