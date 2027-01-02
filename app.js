@@ -66,7 +66,7 @@ function renderSectorPick(){
   el.innerHTML=`<div class="sector-label">القطاع</div><div class="sector-btns">${SECTORS.map(x=>`<button class="chip ${getSector()===x?'active':''}" data-sector="${x}">${x}</button>`).join('')}</div>`;
   const sub=document.querySelector('.brand-sub'); if(sub) sub.textContent='منصة الممارس • '+getSector();
 }
-const views = ['home','library','standards','checklists','permits','talks','training','ppe','field','audits','exams','assets','chems','fire','jsa','certs','emergency','risks','incidents','settings'];
+const views = ['home','library','standards','checklists','permits','talks','training','ppe','field','audits','exams','assets','chems','fire','jsa','certs','dash','emergency','risks','incidents','settings'];
 let currentView='home';
 function go(view){
   if(!views.includes(view)) view='home';
@@ -90,6 +90,7 @@ function go(view){
   if(view==='fire') renderFire();
   if(view==='jsa') renderJsa();
   if(view==='certs') renderCerts();
+  if(view==='dash') renderDash();
   if(view==='emergency') renderEmergency();
   if(view==='risks') renderRisks();
   if(view==='incidents') renderIncidents();
@@ -1734,6 +1735,55 @@ function openCert(id){
 document.addEventListener('click', e=>{
   const t=e.target;
   const o=t.closest('[data-cert-open]'); if(o){ openCert(o.dataset.certOpen); return; }
+});
+
+
+/* ---------- لوحة المؤشرات وتقرير الإدارة ---------- */
+function dashData(){
+  const inc=store.get('safety_incidents',[]), hours=store.get('safety_hours',0);
+  const rec=inc.filter(i=>['fatality','lwdc','medical'].includes(i.type)).length;
+  const lt=inc.filter(i=>['fatality','lwdc'].includes(i.type)).length;
+  const trir=hours?rec*200000/hours:0, ltifr=hours?lt*1000000/hours:0;
+  const obs=store.get('safety_obs',[]), acts=store.get('safety_actions',[]);
+  const open=acts.filter(a=>a.status!=='closed').length, late=acts.filter(a=>actStatus(a).k==='exp').length;
+  const audits=store.get('safety_audits',[]);
+  const avg=audits.length?Math.round(audits.reduce((n,a)=>n+auditScore(a).score,0)/audits.length):0;
+  const trn=store.get('safety_training',[]);
+  const valid=trn.filter(t=>trnStatus(t).k==='ok'||trnStatus(t).k==='none').length;
+  const trnPct=trn.length?Math.round(valid*100/trn.length):0;
+  const ppe=store.get('safety_ppe',[]), ppeDue=ppe.filter(p=>ppeStatus(p).k==='exp').length;
+  const assets=store.get('safety_assets',[]), assetDue=assets.filter(a=>assetStatus(a).k==='exp').length;
+  const fire=store.get('safety_fire',[]), fireDue=fire.filter(f=>fireStatus(f).k!=='ok').length;
+  const chems=store.get('safety_chems',[]), sdsMiss=chems.filter(c=>!c.sds).length;
+  return {inc:inc.length,rec,lt,trir,ltifr,hours,obs:obs.length,open,late,audits:audits.length,avg,trn:trn.length,trnPct,ppe:ppe.length,ppeDue,assets:assets.length,assetDue,fire:fire.length,fireDue,chems:chems.length,sdsMiss};
+}
+function renderDash(){
+  const d=dashData();
+  const card=(v,l,cls)=>`<div class="kpi ${cls||''}"><b>${v}</b><span>${l}</span></div>`;
+  $('#dashGrid').innerHTML=[
+    card(fmtRate(d.trir),'TRIR'),card(fmtRate(d.ltifr),'LTIFR'),card(d.inc,'حوادث'),
+    card(d.open,'إجراء مفتوح'),card(d.late,'إجراء متأخر',d.late?'bad':''),
+    card(d.obs,'ملاحظة ميدانية'),card(d.avg+'%','متوسط التدقيق'),card(d.audits,'تدقيق'),
+    card(d.trnPct+'%','تدريب ساري'),card(d.ppeDue,'PPE مستحق'),card(d.assetDue,'فحص معدة متأخر'),
+    card(d.fireDue,'إطفاء/إسعاف'),card(d.sdsMiss,'SDS ناقص')
+  ].join('');
+  $('#dashTable').innerHTML=`<div class="table-wrap"><table><tbody>
+    <tr><td>ساعات العمل المسجلة</td><td>${d.hours?d.hours.toLocaleString('en-US'):'—'}</td></tr>
+    <tr><td>إصابات مسجلة (TRIR)</td><td>${d.rec}</td></tr>
+    <tr><td>إصابات وقت ضائع (LTIFR)</td><td>${d.lt}</td></tr>
+    <tr><td>نسبة التدريب الساري</td><td>${d.trnPct}% من ${d.trn}</td></tr>
+    <tr><td>إجراءات مفتوحة / متأخرة</td><td>${d.open} / ${d.late}</td></tr>
+    <tr><td>أصول / متأخرة</td><td>${d.assets} / ${d.assetDue}</td></tr>
+  </tbody></table></div>`;
+}
+function printDash(){
+  const d=dashData(), st=store.get('safety_settings',{});
+  $('#dashPrintHead').innerHTML=`<div class="dash-print-head"><b>${esc(st.facility||'')}</b><span>${esc(getSector())} • ${esc(fmtDate(todayISO()))}</span></div>`;
+  document.body.classList.add('print-dash'); window.print(); setTimeout(()=>document.body.classList.remove('print-dash'),800);
+}
+document.addEventListener('click', e=>{
+  const t=e.target;
+  if(t.closest('#printDashBtn')){ printDash(); return; }
 });
 
 /* ---------- Settings ---------- */
