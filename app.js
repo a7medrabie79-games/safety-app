@@ -66,7 +66,7 @@ function renderSectorPick(){
   el.innerHTML=`<div class="sector-label">القطاع</div><div class="sector-btns">${SECTORS.map(x=>`<button class="chip ${getSector()===x?'active':''}" data-sector="${x}">${x}</button>`).join('')}</div>`;
   const sub=document.querySelector('.brand-sub'); if(sub) sub.textContent='منصة الممارس • '+getSector();
 }
-const views = ['home','library','standards','checklists','permits','talks','training','ppe','field','audits','exams','assets','chems','fire','jsa','certs','dash','emergency','risks','incidents','settings'];
+const views = ['home','library','standards','checklists','permits','talks','training','ppe','field','audits','exams','assets','chems','fire','jsa','certs','dash','ctr','emergency','risks','incidents','settings'];
 let currentView='home';
 function go(view){
   if(!views.includes(view)) view='home';
@@ -91,6 +91,7 @@ function go(view){
   if(view==='jsa') renderJsa();
   if(view==='certs') renderCerts();
   if(view==='dash') renderDash();
+  if(view==='ctr') renderContractors();
   if(view==='emergency') renderEmergency();
   if(view==='risks') renderRisks();
   if(view==='incidents') renderIncidents();
@@ -808,6 +809,7 @@ const TALK_TOPICS=[
 ];
 let talkTab='topics', openTalk=null;
 let fieldTab='obs';
+let ctrTab='ctr';
 function talkById(id){ return TALK_TOPICS.find(t=>t.id===id); }
 function talkRefs(ids){ return [...new Set(ids||[])].map(id=>{const a=articleById(id); return a?lawById(a.law).short+' '+a.label:'';}).filter(Boolean).join(' • '); }
 function renderTalks(){
@@ -1703,7 +1705,7 @@ const PROVIDERS=[
  {name:'Bassam Academy',offers:'برنامج OSHA/NEBOSH تحضير + سلامة النفط والغاز',accred:'غير متحقق',link:'https://bassam-academy.com/en/training-courses/occupational-health-safety-program'},
  {name:'Blue Ocean Academy',offers:'دورات HSE في مصر بأسعار بالجنيه',accred:'غير متحقق',link:'https://www.blueoceanacademy.com/hse-and-compliance-courses-egypt/'},
  {name:'SAFECO (سيفكو)',offers:'دورات OSHA متقدمة وسلامة عامة — الإسكندرية والقاهرة وأسوان',accred:'غير متحقق',link:'https://safeco-eg.com/safety-training-egypt'},
- {name:'SGS Egypt',offers:'تدريب أنظمة إدارة وISO 45001',accred:'جهة اعتماد دولية — غير متحقق من الدورات المتاحة',link:'https://www.sgs.com/en-eg'},
+ {name:'SGS Egypt',offers:'تدريب أنظمة إدارة · ISO 45001',accred:'جهة اعتماد دولية — غير متحقق من الدورات المتاحة',link:'https://www.sgs.com/en-eg'},
  {name:'Excellence Center',offers:'دورات سلامة وتأهيل',accred:'غير متحقق — لم يتم التأكد من الموقع',link:''}
 ];
 let certOpen=null;
@@ -1784,6 +1786,77 @@ function printDash(){
 document.addEventListener('click', e=>{
   const t=e.target;
   if(t.closest('#printDashBtn')){ printDash(); return; }
+});
+
+
+/* ---------- المقاولون والعمالة ---------- */
+const WORK_TAGS=['مرتفعات','أماكن مغلقة','كهرباء','رفع','أعمال ساخنة','حفر'];
+function docExpired(d){ const dk=dateKey(d), today=dateKey(fmtDate(todayISO())); return dk && dk<today; }
+function ctrStatus(c){
+  if(c.status==='موقوف') return {k:'exp',l:'موقوف'};
+  if(docExpired(c.insuranceDue)||docExpired(c.licenseDue)||!c.hsePlan) return {k:'soon',l:'مستندات ناقصة'};
+  return {k:'ok',l:'معتمد'};
+}
+function workerStatus(w){
+  const dk=dateKey(w.validUntil), today=dateKey(fmtDate(todayISO()));
+  if(dk && dk<today) return {k:'exp',l:'induction منتهي'};
+  return {k:'ok',l:'ساري'};
+}
+function printCtr(){ const a=$('#ctrList'),b=$('#wkList'); a.hidden=false; b.hidden=false; document.body.classList.add('print-ctr'); window.print(); setTimeout(()=>{ document.body.classList.remove('print-ctr'); renderContractors(); },800); }
+function renderContractors(){
+  const ct=store.get('safety_contractors',[]), wk=store.get('safety_workers',[]);
+  const bad=ct.filter(c=>ctrStatus(c).k!=='ok').length, wexp=wk.filter(w=>workerStatus(w).k==='exp').length;
+  $('#ctrStats').innerHTML=`<div class="kpi"><b>${ct.length}</b><span>مقاول</span></div><div class="kpi"><b>${bad}</b><span>مستندات ناقصة</span></div><div class="kpi"><b>${wk.length}</b><span>عامل</span></div><div class="kpi"><b>${wexp}</b><span>induction منتهي</span></div>`;
+  $('#ctrTabs').innerHTML=[['ctr','المقاولون',ct.length],['wk','العمالة',wk.length]].map(([id,l,n])=>`<button class="chip ${ctrTab===id?'active':''}" data-ctr-tab="${id}">${l} <small style="opacity:.75">(${n})</small></button>`).join('');
+  if(ctrTab==='wk'){
+    $('#ctrList').hidden=true; $('#wkList').hidden=false;
+    $('#wkList').innerHTML=wk.length?`<div class="table-wrap"><table><thead><tr><th>العامل</th><th></th></tr></thead><tbody>${[...wk].sort((a,b)=>String(dateKey(a.validUntil)).localeCompare(String(dateKey(b.validUntil)))).map(w=>{const s=workerStatus(w);return `<tr><td>${esc(w.name)}<br><small class="muted">${esc(w.company||'')} • induction ${esc(fmtDateLong(w.inductionDate))} • ساري حتى ${esc(fmtDateLong(w.validUntil))}<br>مصرح: ${esc((w.allowed||[]).join('، ')||'—')} • كل ٣٦٥ يوم</small></td><td><span class="trn-badge ${s.k}">${esc(s.l)}</span><br><button class="del-btn" data-delwk="${w.id}">حذف</button></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">مفيش عمالة مسجلة.</div>';
+    return;
+  }
+  $('#wkList').hidden=true; $('#ctrList').hidden=false;
+  $('#ctrList').innerHTML=ct.length?`<div class="table-wrap"><table><thead><tr><th>المقاول</th><th></th></tr></thead><tbody>${ct.map(c=>{const s=ctrStatus(c);return `<tr><td>${esc(c.name)}<br><small class="muted">${esc(c.scope||'')}${c.contact?' • '+esc(c.contact):''}<br>تأمين: ${esc(fmtDateLong(c.insuranceDue))} • ترخيص: ${esc(fmtDateLong(c.licenseDue))} • HSE plan: ${c.hsePlan?'نعم':'لا'}</small></td><td><span class="trn-badge ${s.k}">${esc(s.l)}</span><br><button class="del-btn" data-delctr="${c.id}">حذف</button></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">مفيش مقاولين مسجلين.</div>';
+}
+function ctrForm(){
+  $('#modalTitle').textContent='إضافة مقاول';
+  $('#modalBody').innerHTML=`<div class="field"><span>اسم الشركة</span><input id="ctName"></div>
+    <div class="field"><span>نطاق العمل</span><input id="ctScope"></div>
+    <div class="field-row"><label class="field"><span>جهة الاتصال</span><input id="ctContact"></label><label class="field"><span>الحالة</span><select id="ctStatus"><option>معتمد</option><option>مشروط</option><option>موقوف</option></select></label></div>
+    <div class="field-row"><label class="field"><span>انتهاء التأمين</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="ctIns"></label><label class="field"><span>انتهاء الترخيص</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="ctLic"></label></div>
+    <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="ctHse" checked style="width:auto"> <span>خطة سلامة (HSE plan) مقدمة</span></label>
+    <div class="form-actions"><button class="btn btn-primary" id="saveCtr">حفظ</button><button class="btn btn-light" id="cancelCtr">إلغاء</button></div>`;
+  openModal();
+  $('#saveCtr').onclick=()=>{
+    const name=$('#ctName').value.trim(); if(!name){ toast('اكتب اسم المقاول'); return; }
+    const list=store.get('safety_contractors',[]);
+    list.push({id:uid(),name,scope:$('#ctScope').value.trim(),contact:$('#ctContact').value.trim(),status:$('#ctStatus').value,insuranceDue:$('#ctIns').value,licenseDue:$('#ctLic').value,hsePlan:$('#ctHse').checked});
+    store.set('safety_contractors',list); closeModal(); renderContractors(); toast('تم حفظ المقاول');
+  };
+  $('#cancelCtr').onclick=closeModal;
+}
+function workerForm(){
+  $('#modalTitle').textContent='تسجيل عامل / induction';
+  $('#modalBody').innerHTML=`<div class="field-row"><label class="field"><span>اسم العامل</span><input id="wkName"></label><label class="field"><span>الشركة</span><input id="wkCompany"></label></div>
+    <div class="field-row"><label class="field"><span>تاريخ induction</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="wkDate" value="${fmtDate(todayISO())}"></label><label class="field"><span>ساري حتى</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="wkValid" value="${fmtDate(addDays(fmtDate(todayISO()),365))}"></label></div>
+    <div class="field"><span>مصرح له بـ</span><div class="pp-checks">${WORK_TAGS.map((t,i)=>`<label class="pp-check"><input type="checkbox" data-wk-tag="${i}"><span>${t}</span></label>`).join('')}</div></div>
+    <div class="form-actions"><button class="btn btn-primary" id="saveWk">حفظ</button><button class="btn btn-light" id="cancelWk">إلغاء</button></div>`;
+  openModal();
+  $('#saveWk').onclick=()=>{
+    const name=$('#wkName').value.trim(); if(!name){ toast('اكتب اسم العامل'); return; }
+    const allowed=$$('#modalBody [data-wk-tag]:checked').map(el=>WORK_TAGS[Number(el.dataset.wkTag)]);
+    const list=store.get('safety_workers',[]);
+    list.push({id:uid(),name,company:$('#wkCompany').value.trim(),inductionDate:$('#wkDate').value,validUntil:$('#wkValid').value,allowed});
+    store.set('safety_workers',list); closeModal(); renderContractors(); toast('تم تسجيل العامل');
+  };
+  $('#cancelWk').onclick=closeModal;
+}
+document.addEventListener('click', e=>{
+  const t=e.target;
+  const tb=t.closest('[data-ctr-tab]'); if(tb){ ctrTab=tb.dataset.ctrTab; renderContractors(); return; }
+  if(t.closest('#addCtrBtn')){ ctrForm(); return; }
+  if(t.closest('#addWkBtn')){ workerForm(); return; }
+  if(t.closest('#printCtrBtn')){ printCtr(); return; }
+  const dc=t.closest('[data-delctr]'); if(dc){ if(confirm('حذف المقاول؟')){ store.set('safety_contractors',store.get('safety_contractors',[]).filter(x=>x.id!==dc.dataset.delctr)); renderContractors(); } return; }
+  const dw=t.closest('[data-delwk]'); if(dw){ if(confirm('حذف العامل؟')){ store.set('safety_workers',store.get('safety_workers',[]).filter(x=>x.id!==dw.dataset.delwk)); renderContractors(); } return; }
 });
 
 /* ---------- Settings ---------- */
