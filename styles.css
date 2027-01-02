@@ -352,6 +352,10 @@ body.print-permit #permitTabs,body.print-permit #permitCards,body.print-permit #
   body.print-training #main > #view-training{display:block!important}
   body.print-training .toolbar,body.print-training .no-print,body.print-training .del-btn{display:none!important}
   body.print-training #view-training .view-head{display:block!important}
+  body.print-ppe #main > .view{display:none!important}
+  body.print-ppe #main > #view-ppe{display:block!important}
+  body.print-ppe .toolbar,body.print-ppe .no-print,body.print-ppe .del-btn{display:none!important}
+  body.print-ppe #view-ppe .view-head{display:block!important}
 }
 
-#trnTableWrap table{min-width:0}
+#trnTableWrap table,#ppeTableWrap table{min-width:0}

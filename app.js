@@ -50,7 +50,7 @@ function csvCell(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }
 function downloadCSV(name, rows){ const csv='\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n'); download(name,csv,'text/csv;charset=utf-8'); }
 
 /* ---------- Navigation ---------- */
-const views = ['home','library','standards','checklists','permits','talks','training','emergency','risks','incidents','settings'];
+const views = ['home','library','standards','checklists','permits','talks','training','ppe','emergency','risks','incidents','settings'];
 let currentView='home';
 function go(view){
   if(!views.includes(view)) view='home';
@@ -65,6 +65,7 @@ function go(view){
   if(view==='permits') renderPermits();
   if(view==='talks') renderTalks();
   if(view==='training') renderTraining();
+  if(view==='ppe') renderPpe();
   if(view==='emergency') renderEmergency();
   if(view==='risks') renderRisks();
   if(view==='incidents') renderIncidents();
@@ -937,6 +938,60 @@ document.addEventListener('click', e=>{
   if(t.closest('#exportTrnBtn')){ exportTrainingCSV(); return; }
   if(t.closest('#printTrnBtn')){ printTraining(); return; }
   const d=t.closest('[data-deltrn]'); if(d){ if(confirm('حذف سجل التدريب؟')){ store.set('safety_training',store.get('safety_training',[]).filter(x=>x.id!==d.dataset.deltrn)); renderTraining(); toast('تم الحذف'); } return; }
+});
+
+
+/* ---------- سجل مهمات الوقاية PPE ---------- */
+const PPE_ITEMS=['خوذة','نظارة واقية','واقي سمع','كمامة أتربة','كمامة فلتر','قفازات عمل','قفازات كهرباء','حذاء سلامة','سترة عاكسة','حزام أمان','بدلة عمل','واقي وجه','حبل إنقاذ'];
+function ppeStatus(p){
+  if(!p.replaceDue) return {k:'none',l:'بدون استبدال'};
+  const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(p.replaceDue).trim());
+  const d=m?new Date(Number(m[3]),Number(m[2])-1,Number(m[1])):new Date(p.replaceDue); if(isNaN(d)) return {k:'none',l:'—'};
+  const days=Math.ceil((d-new Date())/86400000);
+  if(days<0) return {k:'exp',l:'مستحق الاستبدال'};
+  if(days<=30) return {k:'soon',l:'خلال '+days+' يوم'};
+  return {k:'ok',l:'سليم'};
+}
+function renderPpe(){
+  const list=store.get('safety_ppe',[]);
+  const st=list.map(p=>({p,s:ppeStatus(p)}));
+  const exp=st.filter(x=>x.s.k==='exp').length, soon=st.filter(x=>x.s.k==='soon').length;
+  $('#ppeStats').innerHTML=`<div class="kpi"><b>${list.length}</b><span>عملية صرف</span></div><div class="kpi"><b>${exp}</b><span>مستحق الاستبدال</span></div><div class="kpi"><b>${soon}</b><span>خلال ٣٠ يوم</span></div>`;
+  $('#ppeEmpty').hidden=list.length>0;
+  if(!list.length){ $('#ppeTableWrap').innerHTML=''; return; }
+  const sorted=[...st].sort((a,b)=>String(dateKey(a.p.replaceDue)||'99999999').localeCompare(String(dateKey(b.p.replaceDue)||'99999999')));
+  $('#ppeTableWrap').innerHTML=`<table><thead><tr><th>العامل</th><th>المهمة</th><th>الاستبدال</th><th></th></tr></thead><tbody>${sorted.map(({p,s})=>`<tr><td>${esc(p.employee||'')}${p.job?'<br><small class="muted">'+esc(p.job)+'</small>':''}</td><td>${esc(p.item||'')}${p.size?' • مقاس '+esc(p.size):''}${p.qty?' • عدد '+esc(p.qty):''}<br><small class="muted">صرف: ${esc(fmtDate(p.issueDate))}</small></td><td>${esc(p.replaceDue?fmtDate(p.replaceDue):'—')}<br><span class="trn-badge ${s.k}">${esc(s.l)}</span></td><td><button class="del-btn" data-delppe="${p.id}">حذف</button></td></tr>`).join('')}</tbody></table>`;
+}
+function ppeForm(){
+  $('#modalTitle').textContent='إضافة صرف مهمات وقاية';
+  $('#modalBody').innerHTML=`<div class="field-row"><label class="field"><span>اسم العامل</span><input id="pEmp"></label><label class="field"><span>الوظيفة</span><input id="pJob"></label></div>
+    <div class="field"><span>المهمة</span><select id="pItem">${PPE_ITEMS.map(x=>`<option>${x}</option>`).join('')}</select></div>
+    <div class="field-row"><label class="field"><span>المقاس</span><input id="pSize"></label><label class="field"><span>الكمية</span><input type="number" id="pQty" min="1" value="1"></label></div>
+    <div class="field-row"><label class="field"><span>تاريخ الصرف</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="pIssue" value="${fmtDate(todayISO())}"></label><label class="field"><span>تاريخ الاستبدال</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="pReplace"></label></div>
+    <div class="field"><span>ملاحظات</span><input id="pNote" placeholder="مثال: بدل تالف — تسليم قديم"></div>
+    <div class="form-actions"><button class="btn btn-primary" id="savePpe">حفظ</button><button class="btn btn-light" id="cancelPpe">إلغاء</button></div>`;
+  openModal();
+  $('#savePpe').onclick=()=>{
+    const emp=$('#pEmp').value.trim(); if(!emp){ toast('اكتب اسم العامل'); return; }
+    const list=store.get('safety_ppe',[]);
+    list.push({id:uid(),employee:emp,job:$('#pJob').value.trim(),item:$('#pItem').value,size:$('#pSize').value.trim(),qty:Number($('#pQty').value)||1,issueDate:$('#pIssue').value,replaceDue:$('#pReplace').value,note:$('#pNote').value.trim()});
+    store.set('safety_ppe',list); closeModal(); renderPpe(); toast('تم حفظ الصرف');
+  };
+  $('#cancelPpe').onclick=closeModal;
+}
+function exportPpeCSV(){
+  const list=store.get('safety_ppe',[]); if(!list.length){ toast('لا توجد بيانات'); return; }
+  const rows=[['العامل','الوظيفة','المهمة','المقاس','الكمية','تاريخ الصرف','الاستبدال','الحالة','ملاحظات']];
+  list.forEach(p=>{ const s=ppeStatus(p); rows.push([p.employee,p.job,p.item,p.size,p.qty,p.issueDate,p.replaceDue,s.l,p.note]); });
+  downloadCSV('سجل-مهمات-الوقاية.csv',rows); toast('تم تنزيل CSV');
+}
+function printPpe(){ document.body.classList.add('print-ppe'); window.print(); setTimeout(()=>document.body.classList.remove('print-ppe'),800); }
+document.addEventListener('click', e=>{
+  const t=e.target;
+  if(t.closest('#addPpeBtn')){ ppeForm(); return; }
+  if(t.closest('#exportPpeBtn')){ exportPpeCSV(); return; }
+  if(t.closest('#printPpeBtn')){ printPpe(); return; }
+  const d=t.closest('[data-delppe]'); if(d){ if(confirm('حذف عملية الصرف؟')){ store.set('safety_ppe',store.get('safety_ppe',[]).filter(x=>x.id!==d.dataset.delppe)); renderPpe(); toast('تم الحذف'); } return; }
 });
 
 /* ---------- Settings ---------- */
