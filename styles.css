@@ -406,3 +406,11 @@ body.print-permit #permitTabs,body.print-permit #permitCards,body.print-permit #
 .cert-row{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid #eef3f4;font-size:12px}
 .cert-row b{min-width:90px;color:var(--brand)}
 .cert-row span{flex:1}
+.dash-print-head{display:none}
+@media print{
+  body.print-dash #main > .view{display:none!important}
+  body.print-dash #main > #view-dash{display:block!important}
+  body.print-dash .toolbar,body.print-dash .pp-note{display:none!important}
+  body.print-dash #view-dash .view-head{display:block!important}
+  body.print-dash .dash-print-head{display:flex;justify-content:space-between;border-bottom:2px solid #0d5c63;padding-bottom:6px;margin-bottom:10px;font-size:12px}
+}
