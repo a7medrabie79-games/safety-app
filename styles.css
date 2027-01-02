@@ -400,3 +400,6 @@ body.print-permit #permitTabs,body.print-permit #permitCards,body.print-permit #
 .jsa-table{width:100%;min-width:0;border-collapse:collapse;font-size:11px}
 .jsa-table th,.jsa-table td{border:1px solid #c7d4d9;padding:3px}
 .jsa-table input{width:100%;min-width:0;border:0;background:transparent;font-size:11px}
+.sector-pick{padding:10px 14px;border-bottom:1px solid var(--line)}
+.sector-label{font-size:11px;color:var(--muted);margin-bottom:6px}
+.sector-btns{display:flex;gap:6px;flex-wrap:wrap}
