@@ -1672,9 +1672,21 @@ const CERTS=[
   ['الهدف من النظام؟',['منع الإصابات والأمراض','زيادة الإنتاج فقط','تجميل الملف'],0,'Prevent harm.']
  ]}
 ];
+
+const PROVIDERS=[
+ {name:'المعهد القومي للسلامة والصحة المهنية (NIOSH Egypt)',offers:'دورات وتأهيل في السلامة والصحة المهنية',accred:'جهة حكومية — غير متحقق من قائمة الدورات الحالية',link:'https://niosh.gov.eg/'},
+ {name:'SLS Training Academy',offers:'NEBOSH General تحضير + دورات سلامة أونلاين',accred:'غير متحقق — راجع شهادة المزود',link:'https://www.sls-academy.com/showCategoryCourses/26/occupational-safety-health-courses'},
+ {name:'Bassam Academy',offers:'برنامج OSHA/NEBOSH تحضير + سلامة النفط والغاز',accred:'غير متحقق',link:'https://bassam-academy.com/en/training-courses/occupational-health-safety-program'},
+ {name:'Blue Ocean Academy',offers:'دورات HSE في مصر بأسعار بالجنيه',accred:'غير متحقق',link:'https://www.blueoceanacademy.com/hse-and-compliance-courses-egypt/'},
+ {name:'SAFECO (سيفكو)',offers:'دورات OSHA متقدمة وسلامة عامة — الإسكندرية والقاهرة وأسوان',accred:'غير متحقق',link:'https://safeco-eg.com/safety-training-egypt'},
+ {name:'SGS Egypt',offers:'تدريب أنظمة إدارة وISO 45001',accred:'جهة اعتماد دولية — غير متحقق من الدورات المتاحة',link:'https://www.sgs.com/en-eg'},
+ {name:'Excellence Center',offers:'دورات سلامة وتأهيل',accred:'غير متحقق — لم يتم التأكد من الموقع',link:''}
+];
 let certOpen=null;
 function renderCerts(){
   $('#certCards').innerHTML=CERTS.map(c=>`<button class="permit-card" data-cert-open="${c.id}"><span class="pc-ico">${svg('check',30)}</span><span><h3>${esc(c.name)}</h3><p>${esc(c.full)}</p><span class="pc-meta">${esc(c.duration)} • ${c.qs.length} سؤال تدريبي</span></span></button>`).join('');
+  const pd=$('#providerList');
+  if(pd) pd.innerHTML=`<div class="section-title">مراكز التدريب</div><div class="table-wrap"><table><thead><tr><th>المركز</th><th>بيقدم</th><th>الاعتماد</th></tr></thead><tbody>${PROVIDERS.map(p=>`<tr><td>${p.link?`<a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.name)}</a>`:esc(p.name)}</td><td>${esc(p.offers)}</td><td><small class="muted">${esc(p.accred)}</small></td></tr>`).join('')}</tbody></table></div><div class="pp-note">الأسعار غير معلنة على المواقع اللي اتفحصت — اسأل المركز مباشرة. التمييز بين اعتماد دولي وشهادة حضور محلية لازم يتأكد من المركز نفسه.</div>`;
 }
 function openCert(id){
   const c=CERTS.find(x=>x.id===id); if(!c) return;
