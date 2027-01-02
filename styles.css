@@ -341,3 +341,16 @@ body.print-permit #permitTabs,body.print-permit #permitCards,body.print-permit #
   body.print-talk .permit-paper input,body.print-talk .permit-paper textarea{border:0;background:transparent;padding:0}
   body.print-talk .permit-paper .pp-check{border:0;background:transparent;padding:1px 0}
 }
+
+.trn-badge{display:inline-block;padding:2px 7px;border-radius:99px;font-size:10.5px;font-weight:700;white-space:nowrap}
+.trn-badge.ok{background:#e3f2e8;color:#1d6b3a}
+.trn-badge.soon{background:#fff4dc;color:#8a5a00}
+.trn-badge.exp{background:#fde4e2;color:#a3241b}
+.trn-badge.none{background:#eef2f4;color:#5b6b76}
+@media print{
+  body.print-training #main > .view{display:none!important}
+  body.print-training #main > #view-training{display:block!important}
+  body.print-training .toolbar,body.print-training .no-print{display:none!important}
+}
+
+#trnTableWrap table{min-width:0}

@@ -12,6 +12,7 @@ const store = {
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => String(s||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/[ىئ]/g,'ي').replace(/ة/g,'ه').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toLowerCase();
 const todayISO = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const dateKey = s => { const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s||'').trim()); return m?m[3]+m[2].padStart(2,'0')+m[1].padStart(2,'0'):String(s||''); };
 const fmtDate = s => { if(!s) return ''; s=String(s).trim(); if(/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s)) return s; const p=s.split('-'); return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:s; };
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function arCount(n,sing,plur){ n=Number(n)||0; return n+' '+((n>=3&&n<=10)?plur:sing); }
@@ -49,7 +50,7 @@ function csvCell(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }
 function downloadCSV(name, rows){ const csv='\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n'); download(name,csv,'text/csv;charset=utf-8'); }
 
 /* ---------- Navigation ---------- */
-const views = ['home','library','standards','checklists','permits','talks','emergency','risks','incidents','settings'];
+const views = ['home','library','standards','checklists','permits','talks','training','emergency','risks','incidents','settings'];
 let currentView='home';
 function go(view){
   if(!views.includes(view)) view='home';
@@ -63,6 +64,7 @@ function go(view){
   if(view==='checklists') { if(!openChecklistId) renderChecklistCards(); }
   if(view==='permits') renderPermits();
   if(view==='talks') renderTalks();
+  if(view==='training') renderTraining();
   if(view==='emergency') renderEmergency();
   if(view==='risks') renderRisks();
   if(view==='incidents') renderIncidents();
@@ -471,7 +473,7 @@ function renderIncidents(){
     : `<div>أدخل إجمالي ساعات العمل لحساب المعدلات. المعادلات: <code>TRIR = (N × 200,000) ÷ H</code> و<code>LTIFR = (LT × 1,000,000) ÷ H</code>.</div>`;
   $('#incEmpty').hidden=st.inc.length>0;
   if(!st.inc.length){ $('#incTableWrap').innerHTML=''; return; }
-  const sorted=[...st.inc].sort((a,b)=>b.date.localeCompare(a.date));
+  const sorted=[...st.inc].sort((a,b)=>dateKey(b.date).localeCompare(dateKey(a.date)));
   $('#incTableWrap').innerHTML=`<table><thead><tr><th>التاريخ</th><th>النوع</th><th>الوصف</th><th>أيام الغياب</th><th>القسم</th><th></th></tr></thead><tbody>${sorted.map(i=>`<tr><td>${esc(fmtDate(i.date))}</td><td>${esc(INC_TYPES.find(t=>t[0]===i.type)?.[1]||i.type)}</td><td>${esc(i.desc)}</td><td>${Number(i.daysLost)||0}</td><td>${esc(i.dept||'—')}</td><td><button class="del-btn" data-delinc="${i.id}">حذف</button></td></tr>`).join('')}</tbody></table>`;
 }
 function incidentForm(){
@@ -881,6 +883,60 @@ document.addEventListener('click', e=>{
   if(t.closest('#addAttRow')){ const tb=$('#talkPaper .talk-att tbody'); if(tb) tb.insertAdjacentHTML('beforeend',talkAttRow({})); return; }
   const ot=t.closest('[data-open-talk]'); if(ot){ const m=store.get('safety_talks',[]).find(x=>x.id===ot.dataset.openTalk); if(m) openTalkForm(m.topicId,m.id); return; }
   const dt=t.closest('[data-del-talk]'); if(dt){ deleteTalk(dt.dataset.delTalk); return; }
+});
+
+
+/* ---------- سجل التدريب ---------- */
+function trnStatus(t){
+  if(!t.expiry) return {k:'none',l:'بدون انتهاء'};
+  const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(t.expiry).trim());
+  const d=m?new Date(Number(m[3]),Number(m[2])-1,Number(m[1])):new Date(t.expiry); if(isNaN(d)) return {k:'none',l:'—'};
+  const days=Math.ceil((d-new Date())/86400000);
+  if(days<0) return {k:'exp',l:'منتهية'};
+  if(days<=30) return {k:'soon',l:'تنتهي خلال '+days+' يوم'};
+  return {k:'ok',l:'سارية'};
+}
+function renderTraining(){
+  const list=store.get('safety_training',[]);
+  const st=list.map(t=>({t,s:trnStatus(t)}));
+  const exp=st.filter(x=>x.s.k==='exp').length, soon=st.filter(x=>x.s.k==='soon').length;
+  $('#trnStats').innerHTML=`<div class="kpi"><b>${list.length}</b><span>سجل تدريب</span></div><div class="kpi"><b>${exp}</b><span>منتهية</span></div><div class="kpi"><b>${soon}</b><span>تنتهي خلال ٣٠ يوم</span></div>`;
+  $('#trnEmpty').hidden=list.length>0;
+  if(!list.length){ $('#trnTableWrap').innerHTML=''; return; }
+  const sorted=[...st].sort((a,b)=>String(dateKey(a.t.expiry)||'99999999').localeCompare(String(dateKey(b.t.expiry)||'99999999')));
+  $('#trnTableWrap').innerHTML=`<table><thead><tr><th>العامل</th><th>الدورة</th><th>تنتهي</th><th></th></tr></thead><tbody>${sorted.map(({t,s})=>`<tr><td>${esc(t.employee||'')}${t.job?'<br><small class="muted">'+esc(t.job)+'</small>':''}</td><td>${esc(t.course||'')}${t.provider?'<br><small class="muted">'+esc(t.provider)+'</small>':''}${t.cert?'<br><small class="muted">شهادة: '+esc(t.cert)+'</small>':''}</td><td>${esc(t.expiry?fmtDate(t.expiry):'—')}<br><span class="trn-badge ${s.k}">${esc(s.l)}</span></td><td><button class="del-btn" data-deltrn="${t.id}">حذف</button></td></tr>`).join('')}</tbody></table>`;
+}
+function trainingForm(){
+  $('#modalTitle').textContent='إضافة سجل تدريب';
+  $('#modalBody').innerHTML=`<div class="field-row"><label class="field"><span>اسم العامل</span><input id="tEmp"></label><label class="field"><span>الوظيفة</span><input id="tJob"></label></div>
+    <div class="field"><span>الدورة / التدريب</span><input id="tCourse" placeholder="مثال: العمل على المرتفعات"></div>
+    <div class="field"><span>الجهة المدرِّبة</span><input id="tProvider" placeholder="مثال: مركز تدريب معتمد"></div>
+    <div class="field-row"><label class="field"><span>تاريخ التدريب</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="tDate" value="${fmtDate(todayISO())}"></label><label class="field"><span>تاريخ الانتهاء</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="tExpiry"></label></div>
+    <div class="field-row"><label class="field"><span>رقم الشهادة</span><input id="tCert"></label><label class="field"><span>النتيجة</span><select id="tResult"><option>ناجح</option><option>راسب</option><option>حضور فقط</option></select></label></div>
+    <div class="form-actions"><button class="btn btn-primary" id="saveTrn">حفظ</button><button class="btn btn-light" id="cancelTrn">إلغاء</button></div>`;
+  openModal();
+  $('#saveTrn').onclick=()=>{
+    const emp=$('#tEmp').value.trim(), course=$('#tCourse').value.trim();
+    if(!emp||!course){ toast('اكتب اسم العامل والدورة'); return; }
+    const list=store.get('safety_training',[]);
+    list.push({id:uid(),employee:emp,job:$('#tJob').value.trim(),course,provider:$('#tProvider').value.trim(),date:$('#tDate').value,expiry:$('#tExpiry').value,cert:$('#tCert').value.trim(),result:$('#tResult').value});
+    store.set('safety_training',list); closeModal(); renderTraining(); toast('تم حفظ سجل التدريب');
+  };
+  $('#cancelTrn').onclick=closeModal;
+}
+function exportTrainingCSV(){
+  const list=store.get('safety_training',[]); if(!list.length){ toast('لا توجد بيانات'); return; }
+  const rows=[['العامل','الوظيفة','الدورة','الجهة','التاريخ','تنتهي','الشهادة','النتيجة','الحالة']];
+  list.forEach(t=>{ const s=trnStatus(t); rows.push([t.employee,t.job,t.course,t.provider,t.date,t.expiry,t.cert,t.result,s.l]); });
+  downloadCSV('سجل-التدريب.csv',rows); toast('تم تنزيل CSV');
+}
+function printTraining(){ document.body.classList.add('print-training'); window.print(); setTimeout(()=>document.body.classList.remove('print-training'),800); }
+document.addEventListener('click', e=>{
+  const t=e.target;
+  if(t.closest('#addTrnBtn')){ trainingForm(); return; }
+  if(t.closest('#exportTrnBtn')){ exportTrainingCSV(); return; }
+  if(t.closest('#printTrnBtn')){ printTraining(); return; }
+  const d=t.closest('[data-deltrn]'); if(d){ if(confirm('حذف سجل التدريب؟')){ store.set('safety_training',store.get('safety_training',[]).filter(x=>x.id!==d.dataset.deltrn)); renderTraining(); toast('تم الحذف'); } return; }
 });
 
 /* ---------- Settings ---------- */
