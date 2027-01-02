@@ -66,7 +66,7 @@ function renderSectorPick(){
   el.innerHTML=`<div class="sector-label">القطاع</div><div class="sector-btns">${SECTORS.map(x=>`<button class="chip ${getSector()===x?'active':''}" data-sector="${x}">${x}</button>`).join('')}</div>`;
   const sub=document.querySelector('.brand-sub'); if(sub) sub.textContent='منصة الممارس • '+getSector();
 }
-const views = ['home','library','standards','checklists','permits','talks','training','ppe','field','audits','exams','assets','chems','fire','jsa','emergency','risks','incidents','settings'];
+const views = ['home','library','standards','checklists','permits','talks','training','ppe','field','audits','exams','assets','chems','fire','jsa','certs','emergency','risks','incidents','settings'];
 let currentView='home';
 function go(view){
   if(!views.includes(view)) view='home';
@@ -89,6 +89,7 @@ function go(view){
   if(view==='chems') renderChems();
   if(view==='fire') renderFire();
   if(view==='jsa') renderJsa();
+  if(view==='certs') renderCerts();
   if(view==='emergency') renderEmergency();
   if(view==='risks') renderRisks();
   if(view==='incidents') renderIncidents();
@@ -1625,6 +1626,79 @@ document.addEventListener('click', e=>{
   if(t.closest('#addJsaBtn')){ jsaForm(); return; }
   const o=t.closest('[data-open-jsa]'); if(o){ openJsa(o.dataset.openJsa); return; }
   const d=t.closest('[data-deljsa]'); if(d){ if(confirm('حذف التحليل؟')){ store.set('safety_jsa',store.get('safety_jsa',[]).filter(x=>x.id!==d.dataset.deljsa)); renderJsa(); } return; }
+});
+
+
+/* ---------- الشهادات المهنية ---------- */
+const CERTS=[
+ {id:'nebosh-igc',name:'NEBOSH IGC',full:'NEBOSH International General Certificate in Occupational Health and Safety',who:'مسؤولو السلامة والمشرفون اللي عايزين مؤهل دولي معترف به.',format:'تقييم رقمي قائم على سيناريو (GIC1) — ٢٤ ساعة للوصول والتسليم من ١١ صباحاً بتوقيت UK.',pass:'غير متحقق من صفحة NEBOSH',duration:'حسب مركز التدريب',link:'https://www.nebosh.org.uk/qualifications/nebosh-international-general-certificate-in-occupational-health-and-safety/',verified:'مُتحقق: وحدات GIC1/GIC2، ٢٤ ساعة، متاح بالعربية، SCQF Level 6 (١١ نقطة).',qs:[
+  ['إيه أول خطوة في هرمية التحكم؟',['الإزالة','مهمات الوقاية','التدريب'],0,'الإزالة هي الأعلى.'],
+  ['تقييم المخاطر بيعتمد على؟',['الاحتمال × الشدة','اللون','عدد العمال'],0,'حاصل الضرب.'],
+  ['مين مسؤول عن السلامة في القانون البريطاني؟',['صاحب العمل والعاملين','العامل فقط','المفتش'],0,'مسؤولية مشتركة.'],
+  ['التحقيق في الحادث يهدف لـ؟',['معرفة الأسباب الجذرية','تحديد شخص يتحمل اللوم','تقرير للشرطة'],0,'Root cause.'],
+  ['مؤشر رائد (leading) مثال؟',['عدد الملاحظات الميدانية','عدد الإصابات','أيام الغياب'],0,'استباقي.'],
+  ['ISO 45001 بتركز على؟',['نظام إدارة السلامة','قائمة معدات','شهادات فردية'],0,'نظام إدارة.']
+ ]},
+ {id:'nebosh-gen',name:'NEBOSH General Certificate',full:'NEBOSH General Certificate in Occupational Health and Safety (UK)',who:'للمشتغلين في المملكة المتحدة أو الشركات اللي بتطلب المؤهل البريطاني.',format:'وحدتان (GC1/GC2) — تفاصيل التقييم الحالية غير متحققة من الموقع.',pass:'غير متحقق',duration:'غير متحقق',link:'https://www.nebosh.org.uk/qualifications/',verified:'غير متحقق — راجع صفحة NEBOSH قبل الاعتماد عليه.',qs:[
+  ['الفرق بين الخطر والمخاطرة؟',['الخطر مصدر الضرر والمخاطرة احتمال حدوثه','نفس المعنى','المخاطرة مصدر الضرر'],0,'Hazard vs risk.'],
+  ['أفضل ترتيب للتحكم؟',['إزالة، هندسي، إداري، PPE','PPE أولاً','إداري فقط'],0,'Hierarchy.'],
+  ['تقييم المخاطر لازم يكون؟',['مكتوب ومسجل','شفهي','اختياري'],0,'Record.'],
+  ['RIDDOR بتبلغ عن؟',['إصابات وأمراض معينة','كل حادث بسيط','الحريق فقط'],0,'Reporting.'],
+  ['المراجعة الدورية للنظام؟',['لازمة','مرة واحدة','اختيارية'],0,'PDCA.'],
+  ['المقصود بـ reasonably practicable؟',['ممكن عملياً ومتناسب مع الخطر','أرخص حل','أسرع حل'],0,'ALARP.']
+ ]},
+ {id:'iosh-ms',name:'IOSH Managing Safely',full:'IOSH Managing Safely',who:'المديرون والمشرفون (مش متخصصين سلامة) — ٣ أيام.',format:'٣٠ سؤال اختياري في ٤٥ دقيقة + مشروع تقييم مخاطر خلال أسبوعين.',pass:'٣٦/٦٠ في الاختبار و٢٣/٣٨ في المشروع (بحسب مزودي التدريب المعتمدين — غير متحقق من IOSH مباشرة).',duration:'٣ أيام تدريب',link:'https://iosh.com/health-and-safety-professionals/training-and-skills/managing-safely/',verified:'الأرقام من مزودي تدريب معتمدين (Astutis/TSW) — مش من صفحة IOSH نفسها.',qs:[
+  ['مين اللي بيعمل تقييم المخاطر؟',['شخص مدرب ومختص','أي عامل','المورد'],0,'كفاءة.'],
+  ['أول حاجة في تقييم المخاطر؟',['تحديد الخطر','شراء PPE','كتابة التقرير'],0,'Identify.'],
+  ['مشروع IOSH بيغطي كم خطر؟',['٤ مخاطر','١٠','١'],0,'أربعة.'],
+  ['التحكم الأفضل؟',['إزالة الخطر','لافتة','تدريب'],0,'Eliminate.'],
+  ['مؤشر متأخر (lagging)؟',['عدد الإصابات','عدد التدريبات','عدد الملاحظات'],0,'بعد الحدث.'],
+  ['متى يتجدد شهادة IOSH MS؟',['لا تنتهي صلاحيتها','كل سنة','كل ٣ سنين'],0,'لا انتهاء.']
+ ]},
+ {id:'osha-30',name:'OSHA 30-Hour',full:'OSHA Outreach Training Program — 30-Hour',who:'العاملون والمشرفون في مواقع البناء أو الصناعة الأمريكية.',format:'٣٠ ساعة تدريب (١٠ ساعات إلزامية + اختيارية حسب القطاع)، بطاقة إتمام من مدرب معتمد.',pass:'لا يوجد نجاح/رسوب — حضور وإتمام',duration:'٣٠ ساعة',link:'https://www.osha.gov/training/outreach',verified:'مُتحقق: OSHA بتقول إن البطاقة تصدر من المدرب المعتمد ومفيش سجلات عند OSHA.',qs:[
+  ['OSHA 30 ساعة بتغطي؟',['مخاطر عامة + مواضيع قطاعية','الحريق فقط','الإسعاف فقط'],0,'أساسيات.'],
+  ['مين بيصدر البطاقة؟',['مدرب معتمد','OSHA مباشرة','صاحب العمل'],0,'Trainer.'],
+  ['صلاحية البطاقة؟',['لا تنتهي لكن التدريب المحدث مستحسن','سنة واحدة','٥ سنوات إلزامي'],0,'No expiry.'],
+  ['OSHA 10 ساعات مناسبة لـ؟',['مدخلين/عاملين','المديرين فقط','المفتشين'],0,'Entry.'],
+  ['أهم مبدأ في سقالات OSHA؟',['حماية من السقوط','اللون','السرعة'],0,'Fall protection.'],
+  ['المواقع لازم يكون فيها؟',['شخص مسؤول عن السلامة','مفتش دائم','طبيب'],0,'Competent person.']
+ ]},
+ {id:'iso-45001',name:'ISO 45001',full:'ISO 45001:2018 — Occupational health and safety management systems (ومعها Lead Auditor)',who:'مسؤولو أنظمة الإدارة والمراجعون الداخليون والخارجيون.',format:'المعيار نفسه نظام إدارة؛ كورس Lead Auditor عادة ٥ أيام + امتحان من جهة معتمدة (مثل CQI/IRCA) — التفاصيل حسب المزود.',pass:'حسب جهة الاعتماد',duration:'٥ أيام للـLead Auditor (حسب المزود)',link:'https://www.iso.org/standard/63787.html',verified:'مُتحقق: الإصدار الحالي 2018. تفاصيل كورس الـLead Auditor غير متحققة.',qs:[
+  ['ISO 45001 إصدار؟',['2018','2015','2021'],0,'2018.'],
+  ['النظام بيعتمد على دورة؟',['Plan-Do-Check-Act','خطي','عشوائي'],0,'PDCA.'],
+  ['أهم عنصر؟',['مشاركة العاملين والتشاور','شراء معدات','شهادة فردية'],0,'Participation.'],
+  ['المراجعة الداخلية بيعملها؟',['مراجع مؤهل مستقل عن النشاط','العامل نفسه','المورد'],0,'Independence.'],
+  ['عدم المطابقة بتتعامل إزاي؟',['إجراء تصحيحي وتحليل سبب','تجاهل','حذف السجل'],0,'CAPA.'],
+  ['الهدف من النظام؟',['منع الإصابات والأمراض','زيادة الإنتاج فقط','تجميل الملف'],0,'Prevent harm.']
+ ]}
+];
+let certOpen=null;
+function renderCerts(){
+  $('#certCards').innerHTML=CERTS.map(c=>`<button class="permit-card" data-cert-open="${c.id}"><span class="pc-ico">${svg('check',30)}</span><span><h3>${esc(c.name)}</h3><p>${esc(c.full)}</p><span class="pc-meta">${esc(c.duration)} • ${c.qs.length} سؤال تدريبي</span></span></button>`).join('');
+}
+function openCert(id){
+  const c=CERTS.find(x=>x.id===id); if(!c) return;
+  certOpen=c;
+  $('#certListWrap').hidden=true; $('#certDetail').hidden=false;
+  $('#certDetail').innerHTML=`<div class="permit-form-head"><div><h2>${esc(c.name)}</h2><div class="muted small">${esc(c.full)}</div></div><button class="btn btn-light" id="certBack">رجوع</button></div>
+    <div class="card"><div class="cert-row"><b>لمين</b><span>${esc(c.who)}</span></div><div class="cert-row"><b>شكل التقييم</b><span>${esc(c.format)}</span></div><div class="cert-row"><b>النجاح</b><span>${esc(c.pass)}</span></div><div class="cert-row"><b>المدة</b><span>${esc(c.duration)}</span></div><div class="cert-row"><b>حالة المعلومة</b><span>${esc(c.verified)}</span></div><div class="cert-row"><b>المصدر</b><span><a href="${esc(c.link)}" target="_blank" rel="noopener">${esc(c.link)}</a></span></div></div>
+    <div class="section-title">امتحان تدريبي — ${c.qs.length} أسئلة</div>
+    <div id="certQuiz">${c.qs.map((q,i)=>`<div class="exam-q"><b>${i+1}. ${esc(q[0])}</b>${q[1].map((o,oi)=>`<label class="exam-opt"><input type="radio" name="cq${i}" value="${oi}" data-cq="${i}"> ${esc(o)}</label>`).join('')}</div>`).join('')}</div>
+    <div class="permit-actions"><button class="btn btn-primary" id="certSubmit">تصحيح</button></div>
+    <div id="certResult"></div>
+    <div class="section-title">ورقة بنمط الامتحان — من إنتاجنا (ليست ورقة رسمية)</div>
+    <div class="card"><b>سيناريو:</b> ${esc(c.scenario||'ورقة تدريبية على شكل الامتحان بأسئلة سيناريو وإجابات نموذجية.')}</div>
+    <div class="pp-note">لينك أوراق العينة الرسمية إن نشرتها الجهة: ${esc(c.sample||'راجع صفحة الجهة — لا نعيد نشر أوراق محمية')}</div>`;
+  $('#certBack').onclick=()=>{ $('#certDetail').hidden=true; $('#certListWrap').hidden=false; };
+  $('#certSubmit').onclick=()=>{
+    let ok=0; c.qs.forEach((q,i)=>{ const el=document.querySelector(`[data-cq="${i}"]:checked`); if(el&&Number(el.value)===q[2]) ok++; });
+    const score=Math.round(ok*100/c.qs.length);
+    $('#certResult').innerHTML=`<div class="exam-result ${score>=70?'ok':'fail'}"><b>${score}% — ${ok}/${c.qs.length}</b><div>${score>=70?'ممتاز، جاهز للمراجعة النهائية':'راجع الموضوعات اللي غلطت فيها'}</div></div>`;
+  };
+}
+document.addEventListener('click', e=>{
+  const t=e.target;
+  const o=t.closest('[data-cert-open]'); if(o){ openCert(o.dataset.certOpen); return; }
 });
 
 /* ---------- Settings ---------- */
