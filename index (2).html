@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d5c63">
+<meta name="description" content="منصة عربية متكاملة لممارسي السلامة والصحة المهنية: مكتبة قانونية، معايير، قوائم فحص، خطط طوارئ، سجل مخاطر وحوادث مع TRIR وLTIFR. تعمل بدون إنترنت.">
+<title>السلامة والصحة المهنية — منصة الممارس</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="app-bar">
+    <div class="brand">
+      <span class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="36" height="36"><path d="M24 4 42 10v13c0 10-7.5 17.5-18 21C13.5 40.5 6 33 6 23V10L24 4z" fill="#0d5c63"/><path d="M24 8 38 12.7V23c0 7.8-5.6 13.7-14 16.8C15.6 36.7 10 30.8 10 23V12.7L24 8z" fill="#0f766e"/><path d="M15 25h18v4H15z" fill="#f59e0b"/><path d="M24 13c4.4 0 8 3.6 8 8h-4c0-2.2-1.8-4-4-4s-4 1.8-4 4h-4c0-4.4 3.6-8 8-8z" fill="#fff"/></svg>
+      </span>
+      <div>
+        <div class="brand-title">السلامة والصحة المهنية</div>
+        <div class="brand-sub">منصة الممارس</div>
+      </div>
+    </div>
+    <div class="app-bar-actions">
+      <span id="offlinePill" class="pill pill-offline" hidden>أوفلاين</span>
+      <button class="icon-btn" id="installBtn" hidden title="تثبيت التطبيق"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg></button>
+      <button class="icon-btn" id="menuBtn" aria-label="القائمة">☰</button>
+    </div>
+  </header>
+
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div class="drawer-title">القائمة</div>
+      <button class="icon-btn" id="drawerClose" aria-label="إغلاق">✕</button>
+    </div>
+    <nav class="drawer-nav">
+      <button data-go="home"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/></svg> الرئيسية</button>
+      <button data-go="library"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg> المكتبة القانونية</button>
+      <button data-go="standards"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M4 9h16"/><path d="M9 9v11"/></svg> المعايير والمراجع</button>
+      <button data-go="permits"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2"/><path d="M9 10h6"/><path d="M9 14h6"/><path d="M9 18h4"/></svg> التصاريح والفحوصات</button>
+      <button data-go="talks"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V6a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg> اجتماعات السلامة</button>
+      <button data-go="training"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/></svg> سجل التدريب</button>
+      <button data-go="checklists"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg> قوائم الفحص</button>
+      <button data-go="emergency"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3z"/><path d="M12 9v5"/><circle cx="12" cy="17" r=".6"/></svg> خطط الطوارئ</button>
+      <button data-go="risks"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 20 6v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-3z"/><path d="M12 8v4"/><circle cx="12" cy="15" r=".6"/></svg> سجل المخاطر</button>
+      <button data-go="incidents"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M2 20h20"/></svg> الحوادث وTRIR</button>
+      <button data-go="settings"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg> الإعدادات والنسخ الاحتياطي</button>
+    </nav>
+    <div class="drawer-foot">
+      <div>يعمل بدون إنترنت. البيانات محفوظة على جهازك.</div>
+      <div class="muted small">آخر تحقق من النصوص: 1 يناير 2027</div>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <main id="main">
+    <!-- HOME -->
+    <section class="view" id="view-home">
+      <div class="hero">
+        <div class="hero-kicker">دليلك الميداني</div>
+        <h1>كل ما يحتاجه ممارس السلامة في مكان واحد</h1>
+        <p>نصوص قانونية، معايير، قوائم فحص، خطط طوارئ، وسجلات مخاطر وحوادث — تعمل على الهاتف بدون إنترنت.</p>
+        <div class="hero-actions">
+          <button class="btn btn-accent" data-go="library">افتح المكتبة القانونية</button>
+          <button class="btn btn-ghost-light" data-go="checklists">قوائم الفحص</button>
+        </div>
+      </div>
+
+      <div class="stat-grid" id="homeStats"></div>
+
+      <div class="section-title">وصول سريع</div>
+      <div class="quick-grid">
+        <button class="quick-card" data-go="library"><span class="q-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span><b>المكتبة القانونية</b><small>قانون العمل 2025، قرارات 249 و250، التأمينات، البيئة</small></span></button>
+        <button class="quick-card" data-go="permits"><span class="q-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2"/><path d="M9 10h6"/><path d="M9 14h6"/><path d="M9 18h4"/></svg></span><span><b>التصاريح والفحوصات</b><small>بارد، ساخن، مرتفعات، أماكن مغلقة، LOTO، حفر، رفع، فحص معدات وطبي</small></span></button>
+        <button class="quick-card" data-go="talks"><span class="q-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V6a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg></span><span><b>اجتماعات السلامة</b><small>١٢ موضوع جاهز + محضر حضور وتوقيعات</small></span></button>
+        <button class="quick-card" data-go="training"><span class="q-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/></svg></span><span><b>سجل التدريب</b><small>دورات العاملين، الشهادات، وتواريخ الانتهاء</small></span></button>
+        <button class="quick-card" data-go="standards"><span class="q-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M4 9h16"/><path d="M9 9v11"/></svg></span><span><b>المعايير والمراجع</b><small>ISO 45001، ISO 14001، OSHA، NEBOSH، IOSH، NFPA، NFSA</small></span></button>
+        <button class="quick-card" data-go="checklists"><span class="q-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg></span><span><b>قوائم الفحص</b><small>سقالات، حفر، رفع، كهرباء، سلالم، حريق — قابلة للطباعة</small></span></button>
+        <button class="quick-card" data-go="emergency"><span class="q-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3z"/><path d="M12 9v5"/><circle cx="12" cy="17" r=".6"/></svg></span><span><b>مولّد خطط الطوارئ</b><small>خطة إخلاء وتجربة، تعديل وتصدير Word/PDF</small></span></button>
+        <button class="quick-card" data-go="risks"><span class="q-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 20 6v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-3z"/><path d="M12 8v4"/><circle cx="12" cy="15" r=".6"/></svg></span><span><b>سجل المخاطر</b><small>مصفوفة 5×5 وتقييم تلقائي</small></span></button>
+        <button class="quick-card" data-go="incidents"><span class="q-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M2 20h20"/></svg></span><span><b>الحوادث — TRIR / LTIFR</b><small>حساب تلقائي للمعدلات</small></span></button>
+      </div>
+
+      <div class="note-card">
+        <b>تنبيه مهني:</b> النصوص القانونية منقولة من مصادر منشورة ومُتحقق منها بتاريخ 1 يناير 2027، وتظل النسخة الرسمية في الجريدة الرسمية هي المرجع النهائي. المعايير الدولية موجزة للاسترشاد، والنص الكامل يتطلب الحصول عليه من الجهة المالكة.
+      </div>
+    </section>
+
+    <!-- LIBRARY -->
+    <section class="view" id="view-library" hidden>
+      <div class="view-head">
+        <h2>المكتبة القانونية</h2>
+        <p>ابحث في المواد بالكلمة أو برقم المادة.</p>
+      </div>
+      <div class="search-wrap">
+        <span class="search-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+        <input id="lawSearch" type="search" inputmode="search" placeholder="اكتب كلمة: سقالات، حريق، غرامة، 250..." autocomplete="off">
+        <button id="lawSearchClear" class="clear-btn" hidden>✕</button>
+      </div>
+      <div class="chips" id="lawFilters"></div>
+      <div class="muted small" id="lawCount"></div>
+      <div id="lawResults" class="card-list"></div>
+      <div id="lawEmpty" class="empty" hidden>لا توجد نتائج مطابقة. جرّب كلمة أخرى أو رقم مادة.</div>
+    </section>
+
+    <!-- PERMITS -->
+    <section class="view" id="view-permits" hidden>
+      <div class="view-head">
+        <h2>التصاريح والفحوصات</h2>
+        <p>نماذج كاملة قابلة للحفظ والطباعة والتصدير — تعمل أوفلاين.</p>
+      </div>
+      <div id="permitTabs" class="chips"></div>
+      <div id="permitCards" class="card-list"></div>
+      <div id="permitSaved"></div>
+      <div id="permitFormArea" hidden></div>
+    </section>
+
+    <section class="view" id="view-talks" hidden>
+      <div class="view-head">
+        <h2>اجتماعات السلامة</h2>
+        <p>١٢ موضوع جاهز للنقاش اليومي — محضر حضور وتوقيعات للطباعة والتصدير.</p>
+      </div>
+      <div id="talkTabs" class="chips"></div>
+      <div id="talkTopics" class="card-list"></div>
+      <div id="talkSaved" hidden></div>
+      <div id="talkFormArea" hidden></div>
+    </section>
+
+    <section class="view" id="view-training" hidden>
+      <div class="view-head">
+        <h2>سجل التدريب</h2>
+        <p>كل دورة لكل عامل بتاريخها وانتهائها وشهادتها — والمنتهي يظهر فوراً.</p>
+      </div>
+      <div class="toolbar">
+        <button class="btn btn-primary" id="addTrnBtn">+ إضافة تدريب</button>
+        <button class="btn btn-light" id="printTrnBtn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 17h12v4H6z"/></svg> طباعة</button>
+        <button class="btn btn-light" id="exportTrnBtn">⬇ CSV</button>
+      </div>
+      <div class="kpi-grid" id="trnStats"></div>
+      <div class="table-wrap" id="trnTableWrap"></div>
+      <div id="trnEmpty" class="empty">مفيش سجلات تدريب بعد. ابدأ بإضافة أول دورة.</div>
+    </section>
+
+    <!-- STANDARDS -->
+    <section class="view" id="view-standards" hidden>
+      <div class="view-head">
+        <h2>المعايير والمراجع</h2>
+        <p>خلاصات عملية للاسترشاد — راجع النص الرسمي عند الاقتباس.</p>
+      </div>
+      <div id="standardsList" class="card-list"></div>
+    </section>
+
+    <!-- CHECKLISTS -->
+    <section class="view" id="view-checklists" hidden>
+      <div class="view-head">
+        <h2>قوائم الفحص</h2>
+        <p>ست قوائم جاهزة مرتبطة بموادها القانونية، تُحفظ إجاباتك على الجهاز وتُطبع.</p>
+      </div>
+      <div id="checklistCards" class="check-grid"></div>
+      <div id="checklistDetail" hidden></div>
+    </section>
+
+    <!-- EMERGENCY -->
+    <section class="view" id="view-emergency" hidden>
+      <div class="view-head">
+        <h2>مولّد خطط الطوارئ</h2>
+        <p>أجب باختصار، ثم عدّل الخطة الناتجة وصدّرها Word أو PDF.</p>
+      </div>
+      <div id="emgForm" class="form-card"></div>
+      <div id="emgOutput" hidden></div>
+    </section>
+
+    <!-- RISKS -->
+    <section class="view" id="view-risks" hidden>
+      <div class="view-head">
+        <h2>سجل المخاطر</h2>
+        <p>تقييم 5×5: درجة الخطر = الاحتمال × الشدة.</p>
+      </div>
+      <div class="toolbar">
+        <button class="btn btn-primary" id="addRiskBtn">+ إضافة خطر</button>
+        <button class="btn btn-light" id="printRisks"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 17h12v4H6z"/></svg> طباعة</button>
+        <button class="btn btn-light" id="exportRisks">⬇ CSV</button>
+      </div>
+      <div class="matrix-wrap card" id="riskMatrix"></div>
+      <div class="legend" id="riskLegend"></div>
+      <div class="table-wrap" id="riskTableWrap"></div>
+      <div id="riskEmpty" class="empty">لم تُضف مخاطر بعد. ابدأ بإضافة أول خطر.</div>
+    </section>
+
+    <!-- INCIDENTS -->
+    <section class="view" id="view-incidents" hidden>
+      <div class="view-head">
+        <h2>سجل الحوادث</h2>
+        <p>أدخل الحوادث وساعات العمل لحساب TRIR و LTIFR تلقائياً.</p>
+      </div>
+      <div class="form-card compact">
+        <label class="field"><span>إجمالي ساعات العمل في الفترة</span><input type="number" id="incHours" min="0" step="1" placeholder="مثال: 250000"></label>
+        <div class="muted small">تُحسب المعدلات على كل الحوادث المسجلة في السجل أدناه.</div>
+      </div>
+      <div class="kpi-grid" id="incKpis"></div>
+      <div class="formula-card" id="incFormula"></div>
+      <div class="toolbar">
+        <button class="btn btn-primary" id="addIncidentBtn">+ إضافة حادث</button>
+        <button class="btn btn-light" id="printIncidents"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 17h12v4H6z"/></svg> طباعة</button>
+        <button class="btn btn-light" id="exportIncidents">⬇ CSV</button>
+      </div>
+      <div class="table-wrap" id="incTableWrap"></div>
+      <div id="incEmpty" class="empty">لا توجد حوادث مسجلة.</div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="view-settings" hidden>
+      <div class="view-head">
+        <h2>الإعدادات والنسخ الاحتياطي</h2>
+        <p>بيانات المنشأة تُستخدم في رأس القوائم والخطط.</p>
+      </div>
+      <div class="form-card" id="settingsForm"></div>
+      <div class="form-card">
+        <div class="section-title">النسخ الاحتياطي</div>
+        <div class="muted small">احفظ نسخة من كل بياناتك (المخاطر، الحوادث، القوائم، الخطة) في ملف واحد، أو استعدها.</div>
+        <div class="toolbar" style="margin-top:10px">
+          <button class="btn btn-light" id="backupBtn">⬇ تنزيل نسخة</button>
+          <label class="btn btn-light file-btn">⬆ استعادة نسخة<input type="file" id="restoreInput" accept="application/json"></label>
+          <button class="btn btn-danger" id="resetBtn">مسح كل البيانات</button>
+        </div>
+      </div>
+      <div class="note-card" id="aboutCard">
+        <b>عن التطبيق:</b> تطبيق ويب يعمل بدون إنترنت، عربي بالكامل، وبياناتك محفوظة في متصفح جهازك فقط. لا يحتاج حساباً ولا يرسل بياناتك لأي جهة.
+        <div class="small muted" style="margin-top:6px">الإصدار 1.0 — يناير 2027</div><div class="small muted" style="margin-top:4px">للتثبيت على أندرويد: افتح الرابط في Chrome ثم القائمة ⋮ ← «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». على آيفون: Safari ← مشاركة ← «إضافة إلى الشاشة الرئيسية».</div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" id="bottomNav">
+    <button data-go="home" class="active"><span class="nav-ico"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/></svg></span><b>الرئيسية</b></button>
+    <button data-go="library"><span class="nav-ico"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><b>المكتبة</b></button>
+    <button data-go="permits"><span class="nav-ico"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2"/><path d="M9 10h6"/><path d="M9 14h6"/><path d="M9 18h4"/></svg></span><b>التصاريح</b></button>
+    <button data-go="checklists"><span class="nav-ico"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg></span><b>القوائم</b></button>
+    <button data-go="emergency"><span class="nav-ico"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3z"/><path d="M12 9v5"/><circle cx="12" cy="17" r=".6"/></svg></span><b>الطوارئ</b></button>
+    <button data-go="risks"><span class="nav-ico"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 20 6v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-3z"/><path d="M12 8v4"/><circle cx="12" cy="15" r=".6"/></svg></span><b>المخاطر</b></button>
+    <button data-go="incidents"><span class="nav-ico"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M2 20h20"/></svg></span><b>الحوادث</b></button>
+  </nav>
+</div>
+
+<!-- Modal -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-sheet" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div id="modalTitle" class="modal-title"></div>
+      <button class="icon-btn" id="modalClose">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="data.js"></script>
+<script src="permits.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
