@@ -364,10 +364,14 @@ body.print-permit #permitTabs,body.print-permit #permitCards,body.print-permit #
   body.print-audit #main > #view-audits{display:block!important}
   body.print-audit .toolbar,body.print-audit .no-print,body.print-audit .permit-actions,body.print-audit .permit-form-head,body.print-audit .kpi-grid,body.print-audit .del-btn{display:none!important}
   body.print-audit #audFormArea{display:block!important}
+  body.print-asset #main > .view{display:none!important}
+  body.print-asset #main > #view-assets{display:block!important}
+  body.print-asset .toolbar,body.print-asset .del-btn{display:none!important}
+  body.print-asset #view-assets .view-head{display:block!important}
   body.print-audit .permit-paper{border:0;box-shadow:none;padding:0}
 }
 
-#trnTableWrap table,#ppeTableWrap table,#fieldObs table,#fieldActs table,#audTableWrap table{min-width:0}
+#trnTableWrap table,#ppeTableWrap table,#fieldObs table,#fieldActs table,#audTableWrap table,#assetTableWrap table{min-width:0}
 .audit-item{display:flex;flex-direction:column;gap:4px;padding:6px 0;border-bottom:1px solid #e6eef0;font-size:11.5px}
 .audit-opts{display:flex;gap:12px;flex-wrap:wrap;font-size:10.5px;color:#314757}
 .audit-opts label{display:flex;align-items:center;gap:4px}
