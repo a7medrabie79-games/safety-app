@@ -403,3 +403,6 @@ body.print-permit #permitTabs,body.print-permit #permitCards,body.print-permit #
 .sector-pick{padding:10px 14px;border-bottom:1px solid var(--line)}
 .sector-label{font-size:11px;color:var(--muted);margin-bottom:6px}
 .sector-btns{display:flex;gap:6px;flex-wrap:wrap}
+.cert-row{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid #eef3f4;font-size:12px}
+.cert-row b{min-width:90px;color:var(--brand)}
+.cert-row span{flex:1}
