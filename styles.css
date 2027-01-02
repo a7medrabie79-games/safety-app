@@ -376,6 +376,13 @@ body.print-permit #permitTabs,body.print-permit #permitCards,body.print-permit #
   body.print-fire #main > #view-fire{display:block!important}
   body.print-fire .toolbar,body.print-fire .del-btn{display:none!important}
   body.print-fire #view-fire .view-head{display:block!important}
+  body.print-moc #main > .view{display:none!important}
+  body.print-moc #main > #view-moc{display:block!important}
+  body.print-moc .toolbar,body.print-moc .kpi-grid,body.print-moc .del-btn{display:none!important}
+  body.print-env #main > .view{display:none!important}
+  body.print-env #main > #view-env{display:block!important}
+  body.print-env .toolbar,body.print-env .kpi-grid,body.print-env .del-btn,body.print-env #envTabs{display:none!important}
+  body.print-env #wasteList,body.print-env #aspList,body.print-env #monList{display:block!important}
   body.print-ctr #main > .view{display:none!important}
   body.print-ctr #main > #view-ctr{display:block!important}
   body.print-ctr .toolbar,body.print-ctr .kpi-grid,body.print-ctr .del-btn,body.print-ctr #ctrTabs{display:none!important}
