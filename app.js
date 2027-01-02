@@ -13,6 +13,14 @@ const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 const norm = s => String(s||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/[ىئ]/g,'ي').replace(/ة/g,'ه').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toLowerCase();
 const todayISO = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
 const dateKey = s => { const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s||'').trim()); return m?m[3]+m[2].padStart(2,'0')+m[1].padStart(2,'0'):String(s||''); };
+const AR_MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+function fmtDateLong(s){
+  const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s||'').trim());
+  if(!m) return fmtDate(s);
+  const d=Number(m[1]), mo=Number(m[2]);
+  if(mo<1||mo>12) return fmtDate(s);
+  return String(d).padStart(2,'0')+' '+AR_MONTHS[mo-1]+' '+m[3];
+}
 const fmtDate = s => { if(!s) return ''; s=String(s).trim(); if(/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s)) return s; const p=s.split('-'); return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:s; };
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function arCount(n,sing,plur){ n=Number(n)||0; return n+' '+((n>=3&&n<=10)?plur:sing); }
@@ -50,7 +58,7 @@ function csvCell(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }
 function downloadCSV(name, rows){ const csv='\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n'); download(name,csv,'text/csv;charset=utf-8'); }
 
 /* ---------- Navigation ---------- */
-const views = ['home','library','standards','checklists','permits','talks','training','ppe','field','audits','exams','assets','chems','fire','emergency','risks','incidents','settings'];
+const views = ['home','library','standards','checklists','permits','talks','training','ppe','field','audits','exams','assets','chems','fire','jsa','emergency','risks','incidents','settings'];
 let currentView='home';
 function go(view){
   if(!views.includes(view)) view='home';
@@ -72,6 +80,7 @@ function go(view){
   if(view==='assets') renderAssets();
   if(view==='chems') renderChems();
   if(view==='fire') renderFire();
+  if(view==='jsa') renderJsa();
   if(view==='emergency') renderEmergency();
   if(view==='risks') renderRisks();
   if(view==='incidents') renderIncidents();
@@ -1507,7 +1516,7 @@ function renderFire(){
   $('#fireEmpty').hidden=list.length>0;
   if(!list.length){ $('#fireTableWrap').innerHTML=''; return; }
   const sorted=[...st].sort((a,b)=>String(dateKey(a.f.nextDue)||'99999999').localeCompare(String(dateKey(b.f.nextDue)||'99999999')));
-  $('#fireTableWrap').innerHTML=`<table><thead><tr><th>النقطة</th><th>الفحص القادم</th><th></th></tr></thead><tbody>${sorted.map(({f,s})=>`<tr><td>${esc(f.type)}${f.code?' — '+esc(f.code):''}<br><small class="muted">${esc(f.loc||'—')}${f.last?' • آخر فحص '+esc(fmtDate(f.last)):''}</small></td><td>${esc(f.nextDue?fmtDate(f.nextDue):'—')}<br><span class="trn-badge ${s.k}">${esc(s.l)}</span></td><td><button class="del-btn" data-delfire="${f.id}">حذف</button></td></tr>`).join('')}</tbody></table>`;
+  $('#fireTableWrap').innerHTML=`<table><thead><tr><th>النقطة</th><th>الفحص القادم</th><th></th></tr></thead><tbody>${sorted.map(({f,s})=>`<tr><td>${esc(f.type)}${f.code?' — '+esc(f.code):''}<br><small class="muted">${esc(f.loc||'—')}${f.last?' • آخر فحص '+esc(fmtDateLong(f.last)):''}${f.interval?' • كل '+esc(f.interval)+' يوم':''}</small></td><td>${esc(f.nextDue?fmtDateLong(f.nextDue):'—')}<br><span class="trn-badge ${s.k}">${esc(s.l)}</span></td><td><button class="del-btn" data-delfire="${f.id}">حذف</button></td></tr>`).join('')}</tbody></table>`;
 }
 function fireForm(){
   $('#modalTitle').textContent='فحص نقطة إطفاء / إسعاف';
@@ -1518,6 +1527,8 @@ function fireForm(){
     <div class="field"><span>ملاحظات</span><input id="fiNote" placeholder="الضغط، السيل، التاريخ، المحتوى الناقص"></div>
     <div class="form-actions"><button class="btn btn-primary" id="saveFire">حفظ</button><button class="btn btn-light" id="cancelFire">إلغاء</button></div>`;
   openModal();
+  const rec={ 'طفاية حريق':30,'إنذار حريق':30,'نقطة إسعافات أولية':30,'دش طوارئ':90,'إضاءة طوارئ':30,'خرطوم حريق':90 };
+  $('#fiType').onchange=()=>{ const v=rec[$('#fiType').value]; if(v) $('#fiInterval').value=v; };
   $('#saveFire').onclick=()=>{
     const last=$('#fiLast').value, interval=Number($('#fiInterval').value)||30;
     const list=store.get('safety_fire',[]);
@@ -1539,6 +1550,59 @@ document.addEventListener('click', e=>{
   if(t.closest('#exportFireBtn')){ exportFireCSV(); return; }
   if(t.closest('#printFireBtn')){ printFire(); return; }
   const d=t.closest('[data-delfire]'); if(d){ if(confirm('حذف النقطة؟')){ store.set('safety_fire',store.get('safety_fire',[]).filter(x=>x.id!==d.dataset.delfire)); renderFire(); } return; }
+});
+
+
+/* ---------- JSA / تحليل مخاطر المهمة ---------- */
+function jsaRisk(s,l){ const v=(Number(s)||1)*(Number(l)||1); return v>=15?{k:'exp',l:'عالي'}:v>=8?{k:'soon',l:'متوسط'}:{k:'ok',l:'منخفض'}; }
+function renderJsa(){
+  const list=store.get('safety_jsa',[]);
+  $('#jsaStats').innerHTML=`<div class="kpi"><b>${list.length}</b><span>تحليل</span></div><div class="kpi"><b>${list.reduce((n,j)=>n+(j.steps||[]).length,0)}</b><span>خطوة</span></div><div class="kpi"><b>${list.reduce((n,j)=>n+(j.steps||[]).filter(x=>jsaRisk(x.s,x.l).k==='exp').length,0)}</b><span>خطر عالي</span></div>`;
+  $('#jsaEmpty').hidden=list.length>0;
+  $('#jsaTableWrap').innerHTML=list.length?`<div class="table-wrap"><table><thead><tr><th>التحليل</th><th></th></tr></thead><tbody>${[...list].sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(j=>`<tr><td>${esc(j.title)}<br><small class="muted">${esc(fmtDate(j.date))}${j.area?' • '+esc(j.area):''} • ${(j.steps||[]).length} خطوة</small></td><td><div style="display:flex;gap:4px"><button class="btn btn-light" data-open-jsa="${j.id}">فتح</button><button class="del-btn" data-deljsa="${j.id}">حذف</button></div></td></tr>`).join('')}</tbody></table></div>`:'';
+}
+function jsaRow(st){ st=st||{}; const r=jsaRisk(st.s,st.l); return `<tr class="jsa-row"><td><input data-js="step" value="${esc(st.step||'')}"></td><td><input data-js="hazard" value="${esc(st.hazard||'')}"></td><td><input data-js="control" value="${esc(st.control||'')}"></td><td><input type="number" min="1" max="5" data-js="s" value="${esc(st.s||3)}" style="width:52px"></td><td><input type="number" min="1" max="5" data-js="l" value="${esc(st.l||3)}" style="width:52px"></td><td><span class="trn-badge ${r.k}">${r.l}</span></td></tr>`; }
+function jsaForm(){
+  $('#modalTitle').textContent='تحليل مخاطر مهمة (JSA)';
+  $('#modalBody').innerHTML=`<div class="field"><span>عنوان المهمة</span><input id="jsaTitle" placeholder="مثال: تركيب مواسير على ارتفاع"></div>
+    <div class="field-row"><label class="field"><span>التاريخ</span><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" maxlength="10" data-dfield id="jsaDate" value="${fmtDate(todayISO())}"></label><label class="field"><span>الموقع</span><input id="jsaArea"></label></div>
+    <div class="form-actions"><button class="btn btn-primary" id="saveJsa">حفظ وبدء الخطوات</button><button class="btn btn-light" id="cancelJsa">إلغاء</button></div>`;
+  openModal();
+  $('#saveJsa').onclick=()=>{
+    const title=$('#jsaTitle').value.trim(); if(!title){ toast('اكتب عنوان المهمة'); return; }
+    const list=store.get('safety_jsa',[]); const rec={id:uid(),title,date:$('#jsaDate').value,area:$('#jsaArea').value.trim(),steps:[{step:'',hazard:'',control:'',s:3,l:3}]};
+    list.push(rec); store.set('safety_jsa',list); closeModal(); openJsa(rec.id);
+  };
+  $('#cancelJsa').onclick=closeModal;
+}
+function openJsa(id){
+  const list=store.get('safety_jsa',[]); const j=list.find(x=>x.id===id); if(!j) return;
+  $('#jsaListWrap').hidden=true; $('#jsaFormArea').hidden=false;
+  $('#jsaFormArea').innerHTML=`<div class="permit-form-head"><div><h2>${esc(j.title)}</h2><div class="muted small">${esc(fmtDate(j.date))}${j.area?' • '+esc(j.area):''}</div></div><button class="btn btn-light" id="backFromJsa">رجوع</button></div>
+    <div class="permit-paper" id="jsaPaper"><h1>تحليل مخاطر المهمة — ${esc(j.title)}</h1>
+      <div class="pp-grid"><label class="pp-field">التاريخ<input data-jf="date" value="${esc(fmtDate(j.date))}" readonly></label><label class="pp-field">الموقع<input data-jf="area" value="${esc(j.area||'')}"></label></div>
+      <h2>الخطوات والمخاطر والضوابط</h2>
+      <table class="jsa-table"><thead><tr><th>الخطوة</th><th>الخطر</th><th>الضابط</th><th>شدة</th><th>احتمال</th><th>التقييم</th></tr></thead><tbody>${(j.steps||[]).map(jsaRow).join('')}</tbody></table>
+      <button class="btn btn-light no-print" id="addJsaRow">+ خطوة</button>
+      <div class="pp-note">التقييم = الشدة × الاحتمال (١–٥). ١٥+ عالي، ٨–١٤ متوسط، أقل من ٨ منخفض.</div>
+    </div>
+    <div class="permit-actions"><button class="btn btn-primary" id="saveJsaBtn">حفظ</button><button class="btn btn-light" id="printJsaBtn">طباعة</button></div>`;
+  $('#backFromJsa').onclick=()=>{ $('#jsaFormArea').hidden=true; $('#jsaListWrap').hidden=false; renderJsa(); };
+  const refresh=()=>{ $$('#jsaFormArea .jsa-row').forEach(r=>{ const s=r.querySelector('[data-js="s"]').value, l=r.querySelector('[data-js="l"]').value; const b=r.querySelector('.trn-badge'); const rr=jsaRisk(s,l); b.className='trn-badge '+rr.k; b.textContent=rr.l; }); };
+  $$('#jsaFormArea [data-js="s"],#jsaFormArea [data-js="l"]').forEach(el=>el.addEventListener('input',refresh));
+  $('#addJsaRow').onclick=()=>{ $('#jsaPaper tbody').insertAdjacentHTML('beforeend',jsaRow({})); $$('#jsaFormArea [data-js="s"],#jsaFormArea [data-js="l"]').forEach(el=>el.addEventListener('input',refresh)); };
+  $('#saveJsaBtn').onclick=()=>{
+    const all=store.get('safety_jsa',[]); const i=all.findIndex(x=>x.id===id); if(i<0) return;
+    const steps=[...$$('#jsaFormArea .jsa-row')].map(r=>({step:r.querySelector('[data-js="step"]').value.trim(),hazard:r.querySelector('[data-js="hazard"]').value.trim(),control:r.querySelector('[data-js="control"]').value.trim(),s:Number(r.querySelector('[data-js="s"]').value)||1,l:Number(r.querySelector('[data-js="l"]').value)||1})).filter(x=>x.step||x.hazard);
+    all[i]={...all[i],area:$('[data-jf="area"]').value.trim(),steps}; store.set('safety_jsa',all); toast('تم حفظ التحليل');
+  };
+  $('#printJsaBtn').onclick=()=>{ document.body.classList.add('print-jsa'); window.print(); setTimeout(()=>document.body.classList.remove('print-jsa'),800); };
+}
+document.addEventListener('click', e=>{
+  const t=e.target;
+  if(t.closest('#addJsaBtn')){ jsaForm(); return; }
+  const o=t.closest('[data-open-jsa]'); if(o){ openJsa(o.dataset.openJsa); return; }
+  const d=t.closest('[data-deljsa]'); if(d){ if(confirm('حذف التحليل؟')){ store.set('safety_jsa',store.get('safety_jsa',[]).filter(x=>x.id!==d.dataset.deljsa)); renderJsa(); } return; }
 });
 
 /* ---------- Settings ---------- */
